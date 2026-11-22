@@ -128,8 +128,12 @@
     }
     function simplifyTime(time:string|null):string{
         if(time==null)return "invalid time"
-        let ap = parseInt(time?.split(":")[0] as string)>12 ? "p" : "a"
-        return ap == "a" ? time?.replace(":00", "") + "a" : ((parseInt(time?.split(":")[0] as string) - 12) +":"+ (time?.split(":")[1] as string)+"p")?.replace(":00", "")
+        let hour = parseInt(time?.split(":")[0] as string)
+        let ap = hour > 11 ? "p" : "a"
+        return hour > 12 ?
+            ((hour - 12) +":"+ (time?.split(":")[1] as string)+ap)?.replace(":00", "")
+            :
+            time?.replace(":00", "") + ap
     }
     function htmlTimeValToDisplayString(hhmmString: string|null){
         let date:Date|number = new Date("0 "+hhmmString)

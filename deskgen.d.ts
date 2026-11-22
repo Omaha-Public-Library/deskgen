@@ -261,7 +261,7 @@ interface DeskSchedule{
     mealBreak: Station,
     offFloorStation: Station
   }
-  positionHierarchy: {id:number, name:string, group?:string, picDurationMax?:number, offDeskRatio?:number}[]
+  positionHierarchy: {id:number, name:string, group?:string, picDurationMax?:number, offDeskRatio?:number, abbreviation?:string}[]
   floors: Floor[]
   allOplNames: string[]
 }

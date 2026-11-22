@@ -1,4 +1,4 @@
-//deployed 11/4 3pm
+//deployed 
 var verboseLog = false;
 function onOpen() {
     SpreadsheetApp.getUi().createMenu('🌱 DeskGen') //🖋️✒️🪺🌱🦆🐣🌻⚡✨
@@ -410,16 +410,16 @@ class DeskSchedule {
         })
             .reduce((acc, cur) => acc + (cur.business_closed ? 'Closed: ' : '') + cur.title + (cur.message.length > 1 ? ' - ' + cur.message : '') + '\n', '');
         this.positionHierarchy = [
-            { "id": 11534158, "name": "Branch Manager", "group": "Reference", "offDeskRatio": 30 / 40, "picDurationMax": 3 },
-            { "id": 11534159, "name": "Assistant Branch Manager", "group": "Reference", "offDeskRatio": 20 / 40, "picDurationMax": 3 },
-            { "id": 11534161, "name": "Library Specialist", "group": "Reference", "offDeskRatio": 10 / 40, "picDurationMax": 2 },
-            { "id": 11566533, "name": "Part-Time Library Specialist", "group": "Reference", "offDeskRatio": 4 / 20, "picDurationMax": 2 },
-            { "id": 11534164, "name": "Associate Library Specialist", "group": "Reference", "offDeskRatio": 5 / 40, "picDurationMax": 2 },
-            { "id": 11656177, "name": "Part-Time Associate Library Specialist", "group": "Reference", "offDeskRatio": 2 / 20, "picDurationMax": 2 },
-            { "id": 11534162, "name": "Senior Clerk", "group": "Clerk", "offDeskRatio": 5 / 40, "picDurationMax": 0 },
-            { "id": 11534163, "name": "Clerk II", "group": "Clerk", "offDeskRatio": 5 / 40, "picDurationMax": 0 },
-            { "id": 11762122, "name": "Part-Time Clerk II", "group": "Clerk", "offDeskRatio": 2 / 20, "picDurationMax": 0 },
-            { "id": 11534165, "name": "Part-Time Library Aide", "group": "Aide", "offDeskRatio": 0 / 40, "picDurationMax": 0 },
+            { "id": 11534158, "name": "Branch Manager", "group": "Reference", "offDeskRatio": 30 / 40, "picDurationMax": 3, "abbreviation": "BM🌕" },
+            { "id": 11534159, "name": "Assistant Branch Manager", "group": "Reference", "offDeskRatio": 20 / 40, "picDurationMax": 3, "abbreviation": "AM🌕" },
+            { "id": 11534161, "name": "Library Specialist", "group": "Reference", "offDeskRatio": 10 / 40, "picDurationMax": 2, "abbreviation": "SP🌗" },
+            { "id": 11566533, "name": "Part-Time Library Specialist", "group": "Reference", "offDeskRatio": 4 / 20, "picDurationMax": 2, "abbreviation": "SP🌕" },
+            { "id": 11534164, "name": "Associate Library Specialist", "group": "Reference", "offDeskRatio": 5 / 40, "picDurationMax": 2, "abbreviation": "AS🌕" },
+            { "id": 11656177, "name": "Part-Time Associate Library Specialist", "group": "Reference", "offDeskRatio": 2 / 20, "picDurationMax": 2, "abbreviation": "AS🌗" },
+            { "id": 11534162, "name": "Senior Clerk", "group": "Clerk", "offDeskRatio": 5 / 40, "picDurationMax": 0, "abbreviation": "CL🌕" },
+            { "id": 11534163, "name": "Clerk II", "group": "Clerk", "offDeskRatio": 5 / 40, "picDurationMax": 0, "abbreviation": "C2🌕" },
+            { "id": 11762122, "name": "Part-Time Clerk II", "group": "Clerk", "offDeskRatio": 2 / 20, "picDurationMax": 0, "abbreviation": "C2🌗" },
+            { "id": 11534165, "name": "Part-Time Library Aide", "group": "Aide", "offDeskRatio": 0 / 40, "picDurationMax": 0, "abbreviation": "AD🌗" },
             { "id": 11810398, "name": "Part-Time Applications Analyst", "group": "Departments", "offDeskRatio": 0 / 40, "picDurationMax": 0 },
             { "id": 11810399, "name": "Librarian II", "group": "Departments", "offDeskRatio": 0 / 40, "picDurationMax": 0 },
             { "id": 11810400, "name": "Librarian I", "group": "Departments", "offDeskRatio": 0 / 40, "picDurationMax": 0 },
@@ -437,7 +437,7 @@ class DeskSchedule {
             { "id": 11810412, "name": "Social Media Manager", "group": "Departments", "offDeskRatio": 0 / 40, "picDurationMax": 0 },
             { "id": 11810413, "name": "Executive Secretary", "group": "Departments", "offDeskRatio": 0 / 40, "picDurationMax": 0 },
             //custom, not in WIW, for annotation events
-            { "id": 0, "name": "Annotation Event" }
+            { "id": 0, "name": "Annotation Event", "abbreviation": "AN📣" }
         ];
         this.ui = SpreadsheetApp.getUi();
         wiwData.shifts /*.concat(annotationShifts)*/.forEach(s => {
@@ -533,19 +533,43 @@ class DeskSchedule {
                 // if(!wiwData.users.some(u=>guestEmailList.includes(u.email))){}
             }
         });
-        if (nonScheduledStaffEvents.length > 0) {
-            let oneoclock = new Date(this.date);
-            oneoclock.setHours(13);
-            let nonScheduledStaffShift = new Shift(this, 0, "📣 ");
-            nonScheduledStaffShift.floor = this.floors[0];
-            nonScheduledStaffShift.events = nonScheduledStaffEvents;
-            nonScheduledStaffShift.position = 0;
-            nonScheduledStaffShift.startTime = oneoclock;
-            nonScheduledStaffShift.endTime = oneoclock;
-            this.shifts.push(nonScheduledStaffShift);
+        function overlap(e1, e2) {
+            var e1start = e1.startTime.getTime();
+            var e1end = e1.endTime.getTime();
+            var e2start = e2.startTime.getTime();
+            var e2end = e2.endTime.getTime();
+            return (e1start > e2start && e1start <= e2end || e2start > e1start && e2start <= e1end);
         }
-        // log('shifts:\n'+ JSON.stringify(this.shifts, circularReplacer()))
-        // this.ui.alert('shifts:\n' + JSON.stringify(this.shifts, circularReplacer()))
+        let eventShifts = [];
+        if (nonScheduledStaffEvents.length > 0) {
+            nonScheduledStaffEvents.sort((a, b) => a.startTime.getTime() - b.startTime.getTime());
+            mainloop: for (const event of nonScheduledStaffEvents) {
+                if (eventShifts.length > 0) {
+                    for (let i = 0; i < eventShifts.length; i++) {
+                        //if new event doesn't overlap with any es events, add to es events and break
+                        if (!eventShifts[i].events.some(shiftEvent => overlap(event, shiftEvent))) {
+                            eventShifts[i].events.push(event);
+                            continue mainloop;
+                        }
+                    }
+                }
+                //if no eventshifts or not broken by above, make a new shift and add event to it
+                let oneoclock = new Date(this.date);
+                oneoclock.setHours(13);
+                let nonScheduledStaffShift = new Shift(this, 0, "📣 ");
+                nonScheduledStaffShift.floor = this.floors[0];
+                nonScheduledStaffShift.events = [event];
+                nonScheduledStaffShift.position = 0;
+                nonScheduledStaffShift.startTime = oneoclock;
+                nonScheduledStaffShift.endTime = oneoclock;
+                eventShifts.push(nonScheduledStaffShift);
+            }
+            // this.ui.alert(JSON.stringify(eventShifts, circularReplacer()))
+            this.shifts = this.shifts.concat(eventShifts);
+            // this.ui.alert(JSON.stringify(this.shifts, circularReplacer()))
+            // log('shifts:\n'+ JSON.stringify(this.shifts, circularReplacer()))
+            // this.ui.alert('shifts:\n' + JSON.stringify(this.shifts, circularReplacer()))
+        }
     }
     AssignCentralFloors() {
         this.sortShiftsByFairRotation(this.shifts);
@@ -1240,51 +1264,56 @@ class DeskSchedule {
                             adjustRating(shiftIndex, stationIndex, `position ${this.getPositionById(shift.position).name} is preferred for this station`, 2);
                         if (station.positionPriority.find(pp => pp.title == this.getPositionById(shift.position).name).priority == 3)
                             adjustRating(shiftIndex, stationIndex, `position ${this.getPositionById(shift.position).name} is backup only for this station`, -500);
-                        if (onStation && timeOnCurrentStation < prevStation.duration)
-                            adjustRating(shiftIndex, stationIndex, `currently assigned to this station and under duration (${station.duration})`, 2);
-                        if (onStation && timeOnCurrentStation == 0.5 && timeOnCurrentStation < prevStation.duration)
-                            adjustRating(shiftIndex, stationIndex, "currently assigned to this station and under duration and only been on half hour", 4);
-                        // if(prevStation.name != station.name && timeOnCurrentStation >= prevStation.duration && prevStation.duration>0)
-                        //   adjustRating(shiftIndex, stationIndex, "not on this station and at/over duration " +timeOnCurrentStation+' &#60; '+prevStation.duration, 1)
-                        if (overDuration)
-                            adjustRating(shiftIndex, stationIndex, "on this station and at/over duration " + timeOnCurrentStation + '&#62;=' + prevStation.duration, -1);
-                        if (overDuration && timeOnCurrentStation - prevStation.duration >= 1)
-                            adjustRating(shiftIndex, stationIndex, "on this station and 1hr+ over duration " + timeOnCurrentStation + '&#62;=' + prevStation.duration, -2);
-                        if (this.settings.changeOnTheHour && time.getMinutes() != 0 && onStation)
-                            adjustRating(shiftIndex, stationIndex, "changeOnTheHour setting is on, try to stay on current station at :30", 1);
-                        if (onStation &&
-                            (nextTime.getTime() == this.settings.closeTime(this.date).getTime() || !this.stationIsWithinTimeLimits(station, nextTime)))
-                            adjustRating(shiftIndex, stationIndex, "try to stay on current station for last half hour of day/station assignment", 1);
                         let timeOnProposedStation = onStation ? timeOnCurrentStation : 0;
                         let upcomingAvailability = shift.countAvailabilityLength(time, shift.endTime);
-                        if (!overDuration && timeOnProposedStation + upcomingAvailability >= station.duration)
-                            adjustRating(shiftIndex, stationIndex, `available for full/remaining length of station (${timeOnProposedStation}+${upcomingAvailability}>${station.duration})`, 2);
-                        else if (!overDuration && nextStation.name == this.defaultStations.undefined.name)
-                            adjustRating(shiftIndex, stationIndex, "not available for full length of station, but avaible for at least an hour", 1);
                         if (upcomingAvailability == 0.5 && onStation)
                             adjustRating(shiftIndex, stationIndex, "only available for upcoming half hour, stay on current station", 3);
                         let position = this.positionHierarchy.find(pos => pos.id == shift.position);
                         let totalTimeOnPossibleStation = shift.countTotalTimeAtStation(station.name, time);
-                        if (station.name == this.defaultStations.available.name) {
+                        if (station.name == this.defaultStations.available.name || station.name.includes("Available")) { //the second condition makes it possible to have multiple available assignments with different names for complex priorities
+                            let offDeskRatio = position.offDeskRatio;
+                            let shiftLength = (shift.endTime.getTime() - shift.startTime.getTime()) / 3600000;
+                            shiftLength -= shiftLength >= 8 ? 0.5 : 0; // don't count meal time of 8 hr shifts
+                            let targetOffDeskTimeTotal = shiftLength * offDeskRatio;
+                            let totalTimeOffDesk = shift.countTotalTimeAtStation(this.defaultStations.available.name, time, shift.startTime)
+                                +
+                                    shift.countTotalTimeAtStation("Shelving", time, shift.startTime)
+                                +
+                                    shift.countTotalTimeAtStation(this.defaultStations.programMeeting.name, time, shift.startTime) / 2;
                             if (position.offDeskRatio <= 0)
                                 adjustRating(shiftIndex, stationIndex, "position not assigned off desk time", -1000000);
                             else {
                                 //overcomplicating this? could it just be odtHoursNeeded / undefinedHoursLeft?
-                                let offDeskRatio = position.offDeskRatio;
-                                let shiftLength = (shift.endTime.getTime() - shift.startTime.getTime()) / 3600000;
-                                let targetOffDeskTimeTotal = shiftLength * offDeskRatio;
-                                let totalTimeOffDesk = shift.countTotalTimeAtStation(this.defaultStations.available.name, nextTime, this.settings.openTime(time))
-                                    +
-                                        shift.countTotalTimeAtStation(this.defaultStations.programMeeting.name, nextTime, this.settings.openTime(time)) / 2;
                                 let odtHoursStillNeeded = targetOffDeskTimeTotal - totalTimeOffDesk;
                                 let undefinedHoursLeft = shift.countTotalTimeAtStation(this.defaultStations.undefined.name, shift.endTime, time);
-                                let ratio = undefinedHoursLeft == 0 ? 100000 : odtHoursStillNeeded / undefinedHoursLeft; //if there are no 
-                                adjustRating(shiftIndex, stationIndex, `off desk time relative to target (${roundToTenth(odtHoursStillNeeded)} / ${roundToTenth(undefinedHoursLeft)}}`, roundToTenth(ratio / 0.5)); //think of the divisor as scaling all other ratings: when 0.5, all other ratings are half as important as this off desk time ratio
+                                let ratio = undefinedHoursLeft == 0 ? 100000 : odtHoursStillNeeded / undefinedHoursLeft; //if there are no
+                                if (ratio < 0)
+                                    ratio -= 4;
+                                adjustRating(shiftIndex, stationIndex, `trying to assign ${roundToTenth(targetOffDeskTimeTotal)} (${roundToTenth(offDeskRatio)}*${roundToTenth(shiftLength)}) hours odt today. ${roundToTenth(totalTimeOffDesk)} assigned, ${roundToTenth(undefinedHoursLeft)} possible hrs remaining`, roundToTenth(ratio / 0.5)); //think of the divisor as scaling all other ratings: when 0.5, all other ratings are half as important as this off desk time ratio
                             }
+                            if (onStation && timeOnCurrentStation == 0.5 && totalTimeOffDesk < targetOffDeskTimeTotal)
+                                adjustRating(shiftIndex, stationIndex, `only been off desk for half hour and under ODT target (${totalTimeOffDesk}<${targetOffDeskTimeTotal})`, 4);
                         }
-                        else {
+                        else { //NOT aassigning available
+                            if (onStation && timeOnCurrentStation == 0.5 && timeOnCurrentStation < prevStation.duration)
+                                adjustRating(shiftIndex, stationIndex, "currently assigned to this station and under duration and only been on half hour", 4);
+                            if (onStation &&
+                                (nextTime.getTime() == this.settings.closeTime(this.date).getTime() || !this.stationIsWithinTimeLimits(station, nextTime)))
+                                adjustRating(shiftIndex, stationIndex, "try to stay on current station for last half hour of day/station assignment", 1);
                             if (totalTimeOnPossibleStation <= 0)
                                 adjustRating(shiftIndex, stationIndex, "hasn't been on this station yet", 1);
+                            if (onStation && timeOnCurrentStation < prevStation.duration)
+                                adjustRating(shiftIndex, stationIndex, `currently assigned to this station and under duration (${station.duration})`, 2);
+                            if (!overDuration && timeOnProposedStation + upcomingAvailability >= station.duration)
+                                adjustRating(shiftIndex, stationIndex, `available for full/remaining length of station (${timeOnProposedStation}+${upcomingAvailability}>${station.duration})`, 2);
+                            else if (!overDuration && nextStation.name == this.defaultStations.undefined.name)
+                                adjustRating(shiftIndex, stationIndex, "not available for full length of station, but avaible for at least an hour", 1);
+                            if (overDuration)
+                                adjustRating(shiftIndex, stationIndex, "on this station and at/over duration " + timeOnCurrentStation + '&#62;=' + prevStation.duration, -1);
+                            if (overDuration && timeOnCurrentStation - prevStation.duration >= 1)
+                                adjustRating(shiftIndex, stationIndex, "on this station and 1hr+ over duration " + timeOnCurrentStation + '&#62;=' + prevStation.duration, -2);
+                            if (this.settings.changeOnTheHour && time.getMinutes() != 0 && onStation)
+                                adjustRating(shiftIndex, stationIndex, "changeOnTheHour setting is on, try to stay on current station at :30", 1);
                         }
                         station.preferredTags.forEach(preferredTag => {
                             if (shift.tags.includes(preferredTag))
@@ -1293,28 +1322,36 @@ class DeskSchedule {
                     }
                 }
                 //duplicate floorStations to have enough count
-                for (let i = floorStations.length - 1; i >= 0; i--) {
-                    while (floorStations.filter(station => station.name == floorStations[i].name).length < Math.min(floorShifts.length, floorStations[i].numOfStaff)) {
-                        floorStations.splice(i, 0, floorStations[i]);
-                        ratingMatrix.forEach(shift => shift.splice(i, 0, JSON.parse(JSON.stringify(shift[i]))));
-                        ratingMatrixLog.forEach(shift => shift.stations.splice(i, 0, JSON.parse(JSON.stringify(shift.stations[i]))));
+                //create empty duplicated of ratingMatrix, ratingMatrixLog, and floorStations...
+                let ratingMatrixWithCounts = floorShifts.map(shift => []);
+                let ratingMatrixLogWithCounts = floorShifts.map(shift => ({ shiftName: shift.name, stations: [] }));
+                let floorStationsWithCounts = [];
+                //and repopulate them with lists of stations, each duplicated enough times for their multi-staff assignments
+                for (let stationIndex = 0; stationIndex < floorStations.length; stationIndex++) {
+                    let station = floorStations[stationIndex];
+                    let numEligibleStaff = floorShifts.filter(shift => this.assignmentEligibilityCheckShift(shift, station, time)).length;
+                    //duplicate stations until matching the max number of staff that can be assigned, or the number of staff actually eligible for this station, whichever is smaller
+                    while (floorStationsWithCounts.filter(s => s.name == station.name).length /*numOfAssignmentSlots*/ < Math.min(station.numOfStaff, numEligibleStaff)) {
+                        floorStationsWithCounts.push(floorStations[stationIndex]);
+                        ratingMatrix.forEach((shift, shiftIndex) => ratingMatrixWithCounts[shiftIndex].push(JSON.parse(JSON.stringify(shift[stationIndex]))));
+                        ratingMatrixLog.forEach((shift, shiftIndex) => ratingMatrixLogWithCounts[shiftIndex].stations.push(JSON.parse(JSON.stringify(shift.stations[stationIndex]))));
                     }
                 }
-                let munkresPicks = computeMunkres(ratingMatrix, { padValue: 10000000000 });
+                let munkresPicks = computeMunkres(ratingMatrixWithCounts, { padValue: 10000000000 });
                 munkresPicks.forEach(xy => {
                     let shiftIndex = xy[0];
                     let stationIndex = xy[1];
-                    if (floorShifts[shiftIndex].getStationAtTime(time).name == this.defaultStations.undefined.name && ratingMatrix[shiftIndex][stationIndex] < 900000) {
-                        floorShifts[shiftIndex].setStationAtTime(floorStations[stationIndex], time);
+                    if (floorShifts[shiftIndex].getStationAtTime(time).name == this.defaultStations.undefined.name && ratingMatrixWithCounts[shiftIndex][stationIndex] < 900000) {
+                        floorShifts[shiftIndex].setStationAtTime(floorStationsWithCounts[stationIndex], time);
                         if (verboseLog) {
-                            ratingMatrixLog[shiftIndex].stations[stationIndex].assigned = true;
+                            ratingMatrixLogWithCounts[shiftIndex].stations[stationIndex].assigned = true;
                         }
                     }
                 });
                 if (verboseLog) {
                     let table = [];
                     //make each row
-                    for (const shift of ratingMatrixLog) {
+                    for (const shift of ratingMatrixLogWithCounts) {
                         let row = [];
                         row.push("<b>" + this.shortenFullName(shift.shiftName) + "</b>");
                         for (const station of shift.stations) {
@@ -1358,7 +1395,7 @@ class DeskSchedule {
         else
             return false;
         let currentStation = shift.getStationAtTime(time);
-        let stationCount = this.getStationCountAtTime(this.shifts, station, time);
+        // let stationCount = this.getStationCountAtTime(this.shifts, station, time) //todo: is checking this now redundant with munkres approach? all staff are assigned to different stations of a time at once now. but might other places use this eligiblilty check someday?
         // if(time.getTimeStringHHMM24() == "18:00")
         //   this.ui.alert(`
         //   ${time.getTimeStringHHMM24()}    ${shift.name} - ${station.name}
@@ -1371,7 +1408,8 @@ class DeskSchedule {
         currentStation.name == this.defaultStations.undefined.name
             && !shift.tags.includes("In training (do not assign to stations)")
             && station.requiredTags.every(requiredTag => shift.tags.includes(requiredTag))
-            && stationCount < station.numOfStaff) { /*continue*/ }
+        // && stationCount < station.numOfStaff
+        ) { /*continue*/ }
         else
             return false;
         //ForXhoursperdayforeachstaff
@@ -1545,7 +1583,9 @@ class DeskSchedule {
             filteredShifts = this.shifts.filter(shift => !shift.stationTimeline.every(station => [this.defaultStations.off.name, /*this.defaultStations.undefined.name,*/ this.defaultStations.off.name, this.defaultStations.offFloorStation.name].includes(station.name)));
         filteredShifts.forEach(shift => {
             let duplicates = filteredShifts.filter(s => s.name == shift.name && s.floor.name == shift.floor.name && s.startTime.getTime() == shift.startTime.getTime());
-            if (duplicates.length == 1)
+            if (duplicates[0].position == 0) //don't merge eventshifts
+                displayShifts.push(shift);
+            else if (duplicates.length == 1)
                 displayShifts.push(duplicates[0]);
             else if (duplicates.length > 1 && !duplicateSets.some(set => set[0]?.name == shift.name))
                 duplicateSets.push(duplicates);
@@ -1775,15 +1815,15 @@ class DeskSchedule {
         this.sortShiftsForDisplay(this.shifts);
         if (!this.settings.verboseLog)
             return;
-        let s = this.shifts.map((shift, shiftI) => shift.floor.index + '-' + shift.name.replace('📣', 'Announce').substring(0, 8).padEnd(9, '.').replaceAll(' ', '.') + ' ' + shift.stationTimeline.map((station, stationI) => {
+        let rowHTML = this.shifts.map((shift, shiftI) => `${shift.floor.index}-${shift.name.replace('📣', 'Announce').substring(0, 8).padEnd(9, '.').replaceAll(' ', '.')}-${this.getPositionById(shift.position).abbreviation || "???"}` + shift.stationTimeline.map((station, stationI) => {
             let time = new Date(this.dayStartTime.getTime() + stationI * 1000 * 60 * 30);
             return `<span class="outline" title="${time.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}&#10${station.name}\n${station.floor}"; style="color:${station.color}">◼</span>`;
         }).join(''));
-        for (let i = s.length - 1; i > 0; i--) {
-            if (s[i][0] != s[Math.min(s.length - 1, i + 1)][0])
-                s[i] += "<br><br>";
+        for (let i = rowHTML.length - 1; i > 0; i--) {
+            if (rowHTML[i][0] != rowHTML[Math.min(rowHTML.length - 1, i + 1)][0])
+                rowHTML[i] += "<br><br>";
         }
-        this.logDeskDataRecord.push(description + "///" + s.join('<br>') + "///" + description2);
+        this.logDeskDataRecord.push(description + "///" + rowHTML.join('<br>') + "///" + description2);
         // this.logDeskDataRecord.push('     ' + description + '<br><br>' + s.join('<br>') )
     }
     popupDeskDataLog() {
@@ -1819,6 +1859,8 @@ class DeskSchedule {
           text-shadow: -1px -1px 0 #393939, 1px -1px 0 #393939, -1px 1px 0 #393939, 1px 1px 0 #393939;
           font-size: 32px;
           letter-spacing: -7px;
+          position: relative;
+          top: 7px;
         }
         .outline:hover {
           text-shadow: -3px -3px 0 #ff0000, 3px -3px 0 #ff0000, -3px 3px 0 #ff0000, 3px 3px 0 #ff0000;

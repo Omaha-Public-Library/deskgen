@@ -20,7 +20,6 @@
         lunches at 11 or 1130 is too early
 
 ================ BUGS/TO TEST ========
-    check how gcal linking to recurring events works https://mail.google.com/mail/u/0/#inbox/FMfcgzQfBkSGVPNhcqfDJTZzxDnbMKDt
     floor split shifts incorrectly count upcoming undefined slots across splits, leading them to be really highly prioritized right before split. Need to get count for all shifts with same name, add?
 
 ================ FEATURE WISHLIST ================
@@ -31,7 +30,6 @@
     better display of overlapping events not assigned to specific staff - stagger across multiple rows
     gcal description display over events
     "dream list next generation thing" - reporting tool - how many hours on desk, how many off
-    do space handled by two on 2nd service desk, no need to designate further
     Regenerate from current time (https://stackoverflow.com/questions/52315147/json-to-javascript-class)
     Add formula to archive sheet to show links to all dates, organized
     in training assignment prompt - when generating, choose another staff or a floor to have training staff shadow
@@ -46,60 +44,31 @@
     log who runs stuff
     have events check for station name that matches event name, and use that station color on calendar - would allow calendar to schedule one-off/non weekly/irregular stations
     improve duty assignment - sort duties in list by most limiting desc - pic req, all except aides, etc - to keep 
+    odt assignment - don't give points to avoid half hour assignment if odt quota is met
+    improve lead PIC assignment - seperate pass? wash 11.5 assigned anny when she isn't working and is in cal event
+
+    make settings min 100% height
+
+    "prefer clerks, pic backup" option for duties
+
+    use unique IDs for stations instead of names
+    seperate desk schedule data from logic for save/load - oh boy, but manual edits are only color changes. instead of having a hidden JSON that describes timeline with station IDs, maybe I just need to rely on a timeline reader that matches color to station key? on archive, read to JSON, stash in A1 note, use for stats?
 
 ================ OPTIMIZATION ================
-    at start of station assignment step, check for available count and skip if there's no space left to assign
     often adding multiple countTotalTimeAtStation - change arg from single name to array of names?
 
 ======== wiw bugs? ========
     there are tags on users that don't exist in https://worktags.api.wheniwork-production.com/tags... could they have been assigned, then the tag deleted? see Julie's tag 4fec1268-8989-44a1-87d3-830de8d21462
     maybe I should just never assume that any data referenced in old shifts matches current data in WIW... users, tags, positions, etc
 
-======== candidate list sorting algorithm notes ========
-    candidate list based
-    problem now is that, while going through stations in priority order for a given half hour, we don't conisder later priority stations with limited assignment options
-    eg- only one PIC available, and they're required for station third in priority list, but they get assigned to first station, and then no one is available  for #3
-    this also affects fragmentation - staffA was previously on stationB for half hour, but in next half hour they're assigned to stationA before they can be prioritized for stationB
-
-    what if - before assigning, create a candidate list for each position (or two? preferred, then possible?) of staff who are eligible for a station. Then, instead of going through stations in priority order, sort them by number of preferred candidates available, so the trickier stations are handled first. As stations are assigned, remove staff from other candidate lists.
-
-    Could this handle better distribution of time off desk too?
-
-    what would overhaul of station assignment look like?
-        current problem is that the sort/place procedure doesn't look ahead at all possibilities
-        temp fix--two off desk stations, first manager only? would only bypass a few of the sorts, wouldn't solve problem in most cases...
-        the big fix: consider all possibilities before assignment
-            1.  Get list of station assignments needed for time solution (filter down all desired stations to all possible given staff count at time)
-            2.  For each station assignment, get list of all eligible shifts
-            3.  Sort station assignment list
-                    How? Need to assign fussiest stations first...
-                    Prioritize assignments for which there's only one possibility, so that it doesn't go to another SA
-                    Then prioritize time off desk
-                    Then sort rest by # of possiblities?
-            4. Sort shift assignment for each
-                    Special sorting rule for off-desk time?
-                    Otherwise prioritize stations like current process
-
-            okay but will problems conitnue to be caused by that last step?
-            will I need a new priority variable for #3 station assignment variable? or just use existing order except for putting available first?
-            does this approach allow for prioritizing station assignments and shifts that are in progress
-        
-        should I just try to make a seperate off desk prepass for existing process? hmmmmmm
-            would that just look like... getting available staff count, see if it's enough to allow off desk time, and if so, assign it first?
-
-        *** ok what about a prepass that designates people as preferred for time off, then ranks them low in assignment sorting step to avoid them getting assigned to non-available stations? could be tacked on, but would be easier with possiblity first assignment...
-
-    Or, other algo approach
-        in station priority order, scan across entire timeline for each station, get number of possible assignees for each time, start filling in least possibilities to most possibilities...
-        or prepass that only fills in stations where there's only one assignment possiblity? repeat until multiple assignment possibilities for all times?
-
 ============================ Meeting ============================
+
 ============================  Notes  ============================
 
     ================ 7/16 meeting with Jeff and Stacy ================
 
-    aides shouldn't be on desk more than an hour or so, important they're not covering service desk shifts
-    service desk covering aides? aides not important for staffing mins, but we do want aides to be able to find coverage - down the road
-    comfortable with staff handling programming shift swaps/drops without manager approval
+        aides shouldn't be on desk more than an hour or so, important they're not covering service desk shifts
+        service desk covering aides? aides not important for staffing mins, but we do want aides to be able to find coverage - down the road
+        comfortable with staff handling programming shift swaps/drops without manager approval
 
-    Central, Swanson, AVS,
+        Central, Swanson, AVS,
