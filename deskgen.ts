@@ -77,7 +77,7 @@ function archivePastSchedules(){
   }
 }
 
-function getScheduleSheetDate(schedSheet: GoogleAppsScript.Spreadsheet.Sheet, addMissingYear = false): Date{
+function getScheduleSheetDate(schedSheet: GoogleAppsScript.Spreadsheet.Sheet, addMissingYear = false): Date|undefined{
   let name = schedSheet.getName()
   let dateNumberArr = name.split('.').map(substr=>substr.replace(/\D/g,''))
   let monthStr = dateNumberArr[0]
@@ -143,7 +143,7 @@ function getSettingsJSON(){
   return settings
 }
 
-function saveSettings(json){
+function saveSettings(json:string){
   SpreadsheetApp.getActiveSpreadsheet().getSheetByName("SETTINGS").getRange('A1').setValue(json)
 }
 
@@ -176,14 +176,14 @@ function buildDeskScheduleInputDate(){
   SpreadsheetApp.getUi().showModelessDialog(dateInputWindow, "Input date for new schedule")
 }
 
-function buildDeskScheduleFromDateString(dateString){
+function buildDeskScheduleFromDateString(dateString:string|Date){
   let date: Date
   if (typeof dateString == "string") date = new Date(dateString.replaceAll('-', '/'))
-  else date = dateString as Date
+  else date = dateString
   buildDeskSchedule(date)
 }
 
-function buildDeskSchedule(deskSchedDate){
+function buildDeskSchedule(deskSchedDate:Date){
   performanceLog("start")
   
   var settings: Settings = new Settings(deskSchedDate)
@@ -434,7 +434,7 @@ class DeskSchedule{
     }
     //add required stations if they don't already exist
     for (const property in this.defaultStations) {
-      let requiredStation: Station = this.defaultStations[property]
+      let requiredStation: Station = this.defaultStations[property as keyof typeof this.defaultStations]
       let existingStation = this.stations.find(station => station.name == requiredStation.name)
       if (!existingStation) this.stations.push(requiredStation) 
     }
@@ -484,9 +484,9 @@ class DeskSchedule{
     this.ui = SpreadsheetApp.getUi()
     
     wiwData.shifts/*.concat(annotationShifts)*/.forEach(s=>{
-      let eventsFormatted = []
+      let eventsFormatted: ShiftEvent[] = []
       let wiwUserObj = wiwData.users/*.concat(annotationUser)*/.filter(u => u.id == s.user_id)[0]
-      let wiwTags = []
+      let wiwTags: { id: number; name: string; }[] = []
       if (wiwData.tagsUsers.filter(u=> u.id == s.user_id)[0]!==undefined){
         let user = wiwData.tagsUsers.filter(u=> u.id == s.user_id)[0]
         if (user.tags!==undefined) user.tags.forEach(ut => {
@@ -684,7 +684,7 @@ class DeskSchedule{
     // this.ui.alert(nonGenAsrsShifts.map(shift=>`${shift.isPIC} - ${shift.name}`).join('\n'))
 
     //sort by 1-2 stagger (123456 => 1 4, 2 5, 3 6)
-    let twoarrs = [[],[]]
+    let twoarrs: Shift[][] = [[],[]]
     nonGenAsrsShifts.forEach((shift:Shift, i)=>{
       twoarrs[i%2].push(shift)
     })
@@ -827,7 +827,7 @@ class DeskSchedule{
   displayPicTimeline(displayCells: DisplayCells){
     //Merge individual shift picTimelines into one timeline of names
     if(!this.settings.generatePicAssignments || this.shifts.length<1) return
-    let picNamesArr = this.shifts[0].picTimeline.map(e=>undefined)
+    let picNamesArr = this.shifts[0].picTimeline.map(e=>null as string)
     picNamesArr.forEach((status, i)=>{
       let name = ''
       this.shifts.forEach(shift=>{
@@ -885,7 +885,7 @@ class DeskSchedule{
     offset(shifts, this.date.getDayOfYear())
     if (this.date.getDayOfYear()%2==0) shifts.reverse()
   }
-  sortShiftsForDisplay(shifts){
+  sortShiftsForDisplay(shifts:Shift[]){
     this.sortShiftsByNameAlphabetically(shifts)
     this.sortShiftsByPositionHiearchyAsc(shifts)
     if (this.settings.groupPicsAtTop) this.sortShiftsByPicStatus(shifts)
@@ -979,8 +979,7 @@ class DeskSchedule{
     this.floors.sort((a,b)=>b.reassignStaffPriority-a.reassignStaffPriority)
     this.floors.sort((a,b)=>b.overstaffMin - a.overstaffMin)
     //for each floor...
-    Object.keys(this.floors).forEach((property, i)=>{
-      let floor = this.floors[property]
+    this.floors.forEach(floor=>{
       let floorShifts = this.shifts.filter(shift=>shift.floor?.name == floor.name)
       let floorShiftsDuringMealBlock = floorShifts.filter(shift=>mealAssignmentTimeStart <= shift.idealMealTime && shift.idealMealTime < mealAssignmentTimeEnd)
 
@@ -1364,11 +1363,21 @@ class DeskSchedule{
         if (floorShifts.length<=0 || floorStations.length<=0)
           continue
 
+        interface StationRated{
+          assigned:boolean,
+          finalRating:number,
+          stationName:string,
+          logEntries:string[],
+        }
+        interface RatingShift {
+          shiftName:string,
+          stations:StationRated[] //the row of the matrix
+        }
         //array of floorStations, each floorStation element is array of ratings for each
-        let ratingMatrix = floorShifts.map(shift=>floorStations.map(stations=>0))
-        let ratingMatrixLog = floorShifts.map(shift=>({
+        let ratingMatrix:number[][] = floorShifts.map(shift=>floorStations.map(stations=>0))
+        let ratingMatrixLog:RatingShift[] = floorShifts.map(shift=>({
           shiftName:shift.name,
-          stations:floorStations.map(station=>({
+          stations:floorStations.map((station):StationRated=>({
             assigned:false,
             finalRating:0,
             stationName:station.name,
@@ -1483,8 +1492,8 @@ class DeskSchedule{
         //duplicate floorStations to have enough count
 
         //create empty duplicated of ratingMatrix, ratingMatrixLog, and floorStations...
-        let ratingMatrixWithCounts = floorShifts.map(shift=>[])
-        let ratingMatrixLogWithCounts = floorShifts.map(shift=>({shiftName:shift.name,stations:[]}))
+        let ratingMatrixWithCounts:number[][] = floorShifts.map((shift):number[]=>[])
+        let ratingMatrixLogWithCounts:RatingShift[] = floorShifts.map((shift):RatingShift=>({shiftName:shift.name,stations:[]}))
         let floorStationsWithCounts = []
 
         //and repopulate them with lists of stations, each duplicated enough times for their multi-staff assignments
@@ -1499,7 +1508,7 @@ class DeskSchedule{
           }
         }
 
-        let munkresPicks = computeMunkres(ratingMatrixWithCounts, {padValue:10000000000})
+        let munkresPicks:number[][] = computeMunkres(ratingMatrixWithCounts, {padValue:10000000000})
 
         munkresPicks.forEach(xy=>{
           let shiftIndex = xy[0]
@@ -1513,7 +1522,7 @@ class DeskSchedule{
         })
 
         if (verboseLog){
-          let table = []
+          let table = [] as any[][]
 
           //make each row
           for(const shift of ratingMatrixLogWithCounts){
@@ -1525,7 +1534,7 @@ class DeskSchedule{
             table.push(row)
           }
 
-          function makeTableHTML(myArray:[][], cssclass:string='') {
+          function makeTableHTML(myArray:any[][], cssclass:string='') {
             var result = `<table border=2 class="${cssclass}">`
             for(var i=0; i<myArray.length; i++) {
                 result += (i>0?"<tr>":`<tr class="mrtableth">`)
@@ -1539,7 +1548,7 @@ class DeskSchedule{
             return result;
           }
 
-          function transpose(matrix) {
+          function transpose(matrix:any[][]):any[][] {
             return matrix[0].map((col, i) => matrix.map(row => row[i]));
           }
 
@@ -1868,8 +1877,7 @@ class DeskSchedule{
   }
   
   displayStationKey(displayCells: DisplayCells) {
-    Object.keys(this.floors).forEach((property, i)=>{
-      let floor = this.floors[property]
+    this.floors.forEach((floor, i)=>{
 
       let stationsFilteredForDisplay = this
         .removeDuplicateStations(this.stations.filter(s=>s.name!='undefined' && (s.floor==undefined || s.floor=="" || s.floor == floor.name)))
@@ -1884,7 +1892,7 @@ class DeskSchedule{
   }
 
   removeDuplicateStations(stations:Station[]){
-    let filteredArr = []
+    let filteredArr:Station[] = []
     stations.forEach(station => {
       if(!filteredArr.some(newStation=>newStation.name==station.name)) filteredArr.push(station)
     })
@@ -2112,7 +2120,7 @@ class DeskSchedule{
     }
   }
 
-  shortenFullName(name){ //takes full name, returns first name plus as many letters from last name as is needed to make it unique among all other names on schedule
+  shortenFullName(name:string){ //takes full name, returns first name plus as many letters from last name as is needed to make it unique among all other names on schedule
     if (!name.includes(' ')) name += ' NoLastName'
     let nameList = this.allOplNames.map(name=>name.includes(' ')? name : name+' NoLastName')
     for(let i=0;i<name.length;i++){
@@ -2390,7 +2398,7 @@ class DisplayCell{
   get a1(){ return this.cellCoords.a1}
 }
 class DisplayCells{
-  list = []
+  list:DisplayCell[] = []
   deskSheet: GoogleAppsScript.Spreadsheet.Sheet
   constructor(deskSheet: GoogleAppsScript.Spreadsheet.Sheet){
     this.deskSheet=deskSheet
@@ -2455,7 +2463,7 @@ class DisplayCells{
   }
       else return this.deskSheet.getRangeList((matches.map(dc=>dc.a1))).getRanges()
   }
-  getByNameColumn(name:string, floor:string='', columnLength):GoogleAppsScript.Spreadsheet.Range{
+  getByNameColumn(name:string, floor:string='', columnLength:number):GoogleAppsScript.Spreadsheet.Range{
     if(columnLength<1) return //avoid error calling getRange on 0 length column
     let matches: DisplayCell[] = this.list.filter(d=>d.name==name)
     // console.log(matches[0], matches[0].a1)
@@ -2465,7 +2473,7 @@ class DisplayCells{
     }
     else return this.deskSheet.getRange(matches[0].row, matches[0].col, columnLength, 1)
   }
-  getAllByNameColumn(name:string, floor:string='', columnLength):GoogleAppsScript.Spreadsheet.Range[]{
+  getAllByNameColumn(name:string, floor:string='', columnLength:number):GoogleAppsScript.Spreadsheet.Range[]{
     if(columnLength<1) return //avoid error calling getRange on 0 length column
     let matches: DisplayCell[] = this.list.filter(d=>d.name==name)
     // console.log(matches[0], matches[0].a1)
@@ -2496,9 +2504,9 @@ class DisplayCells{
   }
 }
 
-function log(arg?:any){
+function log(...args:any){
   if(verboseLog){
-    console.log.apply(console, arguments);
+    console.log.apply(console, args);
   }
 }
 
@@ -2509,10 +2517,9 @@ class Settings{
       return
     }
     let settingsJSON = getSettingsJSON()
-    // console.log("settingsJSON", settingsJSON)
     Object.assign(this, JSON.parse(settingsJSON, dateTimeReviver))
     
-    function dateTimeReviver(key, value) {
+    function dateTimeReviver(key:string, value:string) {
       var a;
       if (typeof value === 'string' && value.includes(":00.000Z")) {
         let revivedDate = new Date(value)
@@ -2541,7 +2548,7 @@ class Settings{
     return `${['SUN','MON','TUES','WED','THUR','FRI','SAT'][date.getDay()]} ${date.getMonth()+1}.${date.getDate()+(includeYear?'.'+date.getFullYear():'')}`
 }
 
-function getScriptProperty(key):string {
+function getScriptProperty(key:string):string {
   let property = PropertiesService.getScriptProperties().getProperty(key)
   if (!property) throw Error(`Property ${key} is empty`)
   return property
@@ -2567,7 +2574,7 @@ function getWiwData(token:string, deskSchedDate:Date, settings: Settings):WiwDat
   const options = {headers:{Authorization: 'Bearer ' + token}}
   
   if (!settings.locationID) {
-    ui.alert(`location id missing from settings - go to the SETTINGS sheet and make sure the setting "locationID" has a value from the following:\n\n${JSON.parse(UrlFetchApp.fetch(`https://api.wheniwork.com/2/locations`, options).getContentText()).locations.map(l=>l.name+': '+l.id).join('\n')}`, ui.ButtonSet.OK)
+    ui.alert(`location id missing from settings - go to the SETTINGS sheet and make sure the setting "locationID" has a value from the following:\n\n${JSON.parse(UrlFetchApp.fetch(`https://api.wheniwork.com/2/locations`, options).getContentText()).locations.map((l:{name:String,id:number})=>l.name+': '+l.id).join('\n')}`, ui.ButtonSet.OK)
     return
   }
     
@@ -2720,21 +2727,6 @@ function maxDifference(arr:number[]) {
   return Math.abs(Math.max(...arr)-Math.min(...arr))
 }
 
-function removeDuplicates(arr:any[]) {
-  var i,
-      len = arr.length,
-      out = [],
-      obj = {};
-
-  for (i = 0; i < len; i++) {
-    obj[arr[i]] = 0;
-  }
-  for (i in obj) {
-    out.push(i);
-  }
-  return out;
-}
-
 function splitToNChunks(originalArray:any[], n:number) :any[][] {
   let result = [];
   const copiedArray = [ ...originalArray ]
@@ -2780,8 +2772,9 @@ interface String{
   HHMM24toDate: (date?:Date)=>Date
 }
 String.prototype.HHMM24toDate = function(date:Date = new Date()): Date {
-  if ((/^\d{1,2}\:?\d{2}$/.test(this)))
-    return new Date(date.getFullYear(), date.getMonth(), date.getDate(), this.split(':')[0], this.split(':')[1])
+  let string = this.valueOf()
+  if ((/^\d{1,2}\:?\d{2}$/.test(string)))
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate(), parseInt(this.split(':')[0]), parseInt(this.split(':')[1]))
   else console.error(`${this} is not a valid HH:MM time string and can't be converted into a date.`)
 }
 
@@ -2796,7 +2789,7 @@ function NewUID(arr:{id:number}[]){
 
 function circularReplacer() {
   const seen = new WeakSet(); // object
-  return (key, value) => {
+  return (key:any, value:any) => {
     value = value ===undefined?null:value
     if (typeof value === "object" && value !== null) {
       if (seen.has(value)) {
@@ -2808,7 +2801,7 @@ function circularReplacer() {
   };
 }
 
-function showAnchor(header, message, linkText, url) {
+function showAnchor(header:string, message:string, linkText:string, url:string) {
   var html = '<html><body><p>'+message+'</p><br><a href="'+url+'" target="blank" onclick="google.script.host.close()">'+linkText+'</a></body></html>';
   var ui = HtmlService.createHtmlOutput(html)
   SpreadsheetApp.getUi().showModelessDialog(ui, header);
@@ -2847,7 +2840,7 @@ function isNumeric(str: string) { //https://stackoverflow.com/questions/175739/h
          !isNaN(parseFloat(str)) // ...and ensure strings of whitespace fail
 }
 
-function inRange(x, rangeStart, rangeEnd) { //check if input is between two numbers, regardless of which number is greater than the other
+function inRange(x:number, rangeStart:number, rangeEnd:number):boolean { //check if input is between two numbers, regardless of which number is greater than the other
     return ((x-rangeStart)*(x-rangeEnd) <= 0);
 }
 

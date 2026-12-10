@@ -27,7 +27,6 @@
     warnings - no meal, no Manager/ABM on floor/in building, way under time off desk, no one eligible for duty - 
     auto hide settings+template, below floor minimums
     longterm archive management, better failsafes, delete archived sheets at certain age?
-    better display of overlapping events not assigned to specific staff - stagger across multiple rows
     gcal description display over events
     "dream list next generation thing" - reporting tool - how many hours on desk, how many off
     Regenerate from current time (https://stackoverflow.com/questions/52315147/json-to-javascript-class)
@@ -38,16 +37,11 @@
         or, could do a prepass step that figures out # of staff that can be available each half hour... then how would that be used?
             another munkres to pre-assign off desk time? would require prediction to be perfect, basicly double station assignment expense
             use to create better ratio target - less naive, instead of counting undefined where off desk assignment may be possible, uses times it's very likely
-    fallback or warning when staff isn't available for any of the meal range
     prioritize GEN staff when moving staff for coverage, don't move staff when it brings floor count to zero (CEN 8.12)
         or, should the swap staffing count range always expand to cover the length of the shift of the staff being considered for swap?
     log who runs stuff
     have events check for station name that matches event name, and use that station color on calendar - would allow calendar to schedule one-off/non weekly/irregular stations
-    improve duty assignment - sort duties in list by most limiting desc - pic req, all except aides, etc - to keep 
-    odt assignment - don't give points to avoid half hour assignment if odt quota is met
     improve lead PIC assignment - seperate pass? wash 11.5 assigned anny when she isn't working and is in cal event
-
-    make settings min 100% height
 
     "prefer clerks, pic backup" option for duties
 
@@ -61,9 +55,7 @@
     there are tags on users that don't exist in https://worktags.api.wheniwork-production.com/tags... could they have been assigned, then the tag deleted? see Julie's tag 4fec1268-8989-44a1-87d3-830de8d21462
     maybe I should just never assume that any data referenced in old shifts matches current data in WIW... users, tags, positions, etc
 
-============================ Meeting ============================
-
-============================  Notes  ============================
+================ MEETINGS ================
 
     ================ 7/16 meeting with Jeff and Stacy ================
 
@@ -72,3 +64,9 @@
         comfortable with staff handling programming shift swaps/drops without manager approval
 
         Central, Swanson, AVS,
+
+    ================ 12/9 Autumn ================
+        breaks during off desk time
+        spreading off desk time throughout day, setting max time on any on desk stations - asana question
+
+================  Notes  ================

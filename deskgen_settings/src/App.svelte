@@ -733,7 +733,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div onclick={event=>{closeExpanded(event.target)}} onkeypress={event=>{if (event.key == "Esc") closeExpanded(event.target)}}
-role="navigation" aria-label="Main">
+role="navigation" aria-label="Main" style="min-height: 760px">
 
 {#if settings == undefined}
 <h2>⏳ loading...</h2>

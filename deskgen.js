@@ -1,3 +1,4 @@
+"use strict";
 //deployed 
 var verboseLog = false;
 function onOpen() {
@@ -725,7 +726,7 @@ class DeskSchedule {
         //Merge individual shift picTimelines into one timeline of names
         if (!this.settings.generatePicAssignments || this.shifts.length < 1)
             return;
-        let picNamesArr = this.shifts[0].picTimeline.map(e => undefined);
+        let picNamesArr = this.shifts[0].picTimeline.map(e => null);
         picNamesArr.forEach((status, i) => {
             let name = '';
             this.shifts.forEach(shift => {
@@ -863,8 +864,7 @@ class DeskSchedule {
         this.floors.sort((a, b) => b.reassignStaffPriority - a.reassignStaffPriority);
         this.floors.sort((a, b) => b.overstaffMin - a.overstaffMin);
         //for each floor...
-        Object.keys(this.floors).forEach((property, i) => {
-            let floor = this.floors[property];
+        this.floors.forEach(floor => {
             let floorShifts = this.shifts.filter(shift => shift.floor?.name == floor.name);
             let floorShiftsDuringMealBlock = floorShifts.filter(shift => mealAssignmentTimeStart <= shift.idealMealTime && shift.idealMealTime < mealAssignmentTimeEnd);
             //for each shift...
@@ -1231,7 +1231,7 @@ class DeskSchedule {
                 let ratingMatrix = floorShifts.map(shift => floorStations.map(stations => 0));
                 let ratingMatrixLog = floorShifts.map(shift => ({
                     shiftName: shift.name,
-                    stations: floorStations.map(station => ({
+                    stations: floorStations.map((station) => ({
                         assigned: false,
                         finalRating: 0,
                         stationName: station.name,
@@ -1323,8 +1323,8 @@ class DeskSchedule {
                 }
                 //duplicate floorStations to have enough count
                 //create empty duplicated of ratingMatrix, ratingMatrixLog, and floorStations...
-                let ratingMatrixWithCounts = floorShifts.map(shift => []);
-                let ratingMatrixLogWithCounts = floorShifts.map(shift => ({ shiftName: shift.name, stations: [] }));
+                let ratingMatrixWithCounts = floorShifts.map((shift) => []);
+                let ratingMatrixLogWithCounts = floorShifts.map((shift) => ({ shiftName: shift.name, stations: [] }));
                 let floorStationsWithCounts = [];
                 //and repopulate them with lists of stations, each duplicated enough times for their multi-staff assignments
                 for (let stationIndex = 0; stationIndex < floorStations.length; stationIndex++) {
@@ -1674,8 +1674,7 @@ class DeskSchedule {
         performanceLog("display timline - event");
     }
     displayStationKey(displayCells) {
-        Object.keys(this.floors).forEach((property, i) => {
-            let floor = this.floors[property];
+        this.floors.forEach((floor, i) => {
             let stationsFilteredForDisplay = this
                 .removeDuplicateStations(this.stations.filter(s => s.name != 'undefined' && (s.floor == undefined || s.floor == "" || s.floor == floor.name)))
                 //don't show off, or off floor unless we're at central
@@ -2257,9 +2256,9 @@ class DisplayCells {
             return matches.map(match => this.deskSheet.getRange(match.row, match.col, numRows, numColumns));
     }
 }
-function log(arg) {
+function log(...args) {
     if (verboseLog) {
-        console.log.apply(console, arguments);
+        console.log.apply(console, args);
     }
 }
 class Settings {
@@ -2269,7 +2268,6 @@ class Settings {
             return;
         }
         let settingsJSON = getSettingsJSON();
-        // console.log("settingsJSON", settingsJSON)
         Object.assign(this, JSON.parse(settingsJSON, dateTimeReviver));
         function dateTimeReviver(key, value) {
             var a;
@@ -2320,7 +2318,7 @@ function getWiwData(token, deskSchedDate, settings) {
     }
     const options = { headers: { Authorization: 'Bearer ' + token } };
     if (!settings.locationID) {
-        ui.alert(`location id missing from settings - go to the SETTINGS sheet and make sure the setting "locationID" has a value from the following:\n\n${JSON.parse(UrlFetchApp.fetch(`https://api.wheniwork.com/2/locations`, options).getContentText()).locations.map(l => l.name + ': ' + l.id).join('\n')}`, ui.ButtonSet.OK);
+        ui.alert(`location id missing from settings - go to the SETTINGS sheet and make sure the setting "locationID" has a value from the following:\n\n${JSON.parse(UrlFetchApp.fetch(`https://api.wheniwork.com/2/locations`, options).getContentText()).locations.map((l) => l.name + ': ' + l.id).join('\n')}`, ui.ButtonSet.OK);
         return;
     }
     if (!settings.googleCalendarID)
@@ -2450,16 +2448,6 @@ function shuffle(array) {
 function maxDifference(arr) {
     return Math.abs(Math.max(...arr) - Math.min(...arr));
 }
-function removeDuplicates(arr) {
-    var i, len = arr.length, out = [], obj = {};
-    for (i = 0; i < len; i++) {
-        obj[arr[i]] = 0;
-    }
-    for (i in obj) {
-        out.push(i);
-    }
-    return out;
-}
 function splitToNChunks(originalArray, n) {
     let result = [];
     const copiedArray = [...originalArray];
@@ -2497,8 +2485,9 @@ Date.prototype.getTimeStringHH12 = function () {
         return this.toLocaleTimeString().split(':').slice(0, 2).join(':');
 };
 String.prototype.HHMM24toDate = function (date = new Date()) {
-    if ((/^\d{1,2}\:?\d{2}$/.test(this)))
-        return new Date(date.getFullYear(), date.getMonth(), date.getDate(), this.split(':')[0], this.split(':')[1]);
+    let string = this.valueOf();
+    if ((/^\d{1,2}\:?\d{2}$/.test(string)))
+        return new Date(date.getFullYear(), date.getMonth(), date.getDate(), parseInt(this.split(':')[0]), parseInt(this.split(':')[1]));
     else
         console.error(`${this} is not a valid HH:MM time string and can't be converted into a date.`);
 };
