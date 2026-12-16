@@ -59,18 +59,26 @@ function archivePastSchedules(){
   let todayStart = new Date()
   todayStart.setHours(0,0,0,0)
   for(let i = 0; i < count; i++){
-    if(!sourceSheetList[i].getRange('A1').getValue()) console.error("no value in A1 of " + sourceSheetList[i].getName())
-    if (sourceSheetList.length<3 || getScheduleSheetDate(sourceSheetList[i]).getTime() >= todayStart.getTime()) {
+    let scheduleSheetDate = getScheduleSheetDate(sourceSheetList[i])
+    if(scheduleSheetDate==undefined) {
+      console.error(`can't get date from sheet ${+sourceSheetList[i].getName()}. result: ${scheduleSheetDate}` )
+      return
+    }
+    if(!sourceSheetList[i].getRange('A1').getValue()) {
+      console.error("no value in A1 of " + sourceSheetList[i].getName())
+      return
+    }
+    if (sourceSheetList.length<3 || scheduleSheetDate.getTime() >= todayStart.getTime()) {
       console.log("up to the present, no sheets left to archive (or less than three sheets in spreadsheet)")
       return
     }
-    let archivedSheetMatchingDate = archiveSpreadsheet.getSheetByName(sheetNameFromDate(getScheduleSheetDate(sourceSheetList[i]),true))
+    let archivedSheetMatchingDate = archiveSpreadsheet.getSheetByName(sheetNameFromDate(scheduleSheetDate,true))
     if (archivedSheetMatchingDate) {
       console.log(archivedSheetMatchingDate.getName() + " sheet in archive matches date of "+ sourceSheetList[i].getName() +", deleting")
       sourceSpreadsheet.deleteSheet(sourceSheetList[i])
     }
     else {
-      sourceSheetList[i].copyTo(archiveSpreadsheet).setName(sheetNameFromDate(getScheduleSheetDate(sourceSheetList[i]),true))//.hideSheet()
+      sourceSheetList[i].copyTo(archiveSpreadsheet).setName(sheetNameFromDate(scheduleSheetDate,true))//.hideSheet()
       sourceSheetList[i].hideSheet()
       console.log("no name+date match for past sheet "+ sourceSheetList[i].getName() +" in archive, copying sheet to archive. Will delete next interval.")
     }
@@ -135,8 +143,8 @@ function getSettingsJSON(){
     SpreadsheetApp.getUi().alert("No SETTINGS sheet found.")
     return null
   } 
-  let settings = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("SETTINGS").getRange("A1").getValue()
-  if (settings == "" ){
+  let settings = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("SETTINGS")?.getRange("A1").getValue()
+  if (!settings || settings == ""){
     SpreadsheetApp.getUi().alert("No settings data found in A1 cell of SETTINGS sheet.")
     return null
   }
@@ -144,7 +152,13 @@ function getSettingsJSON(){
 }
 
 function saveSettings(json:string){
-  SpreadsheetApp.getActiveSpreadsheet().getSheetByName("SETTINGS").getRange('A1').setValue(json)
+  let settingsSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("SETTINGS")
+  if (!settingsSheet) {
+    console.error("Unable to find settings sheet while attempting to save settings. Settings have not been saved.")
+    SpreadsheetApp.getUi().alert("Unable to find settings sheet while attempting to save settings. Settings have not been saved.")
+    return
+  }
+  settingsSheet.getRange('A1').setValue(json)
 }
 
 function buildDeskScheduleInputDate(){
@@ -188,6 +202,7 @@ function buildDeskSchedule(deskSchedDate:Date){
   
   var settings: Settings = new Settings(deskSchedDate)
   performanceLog("load settings")
+  
   var ss = SpreadsheetApp.getActiveSpreadsheet() 
   var deskSheet = ss.getActiveSheet()
   const ui = SpreadsheetApp.getUi()
@@ -196,7 +211,6 @@ function buildDeskSchedule(deskSchedDate:Date){
     ui.alert("No TEMPLATE sheet found.")
     return
   }
-  var token: string = null
   
   deskSheet = ss.getActiveSheet()
   
@@ -231,14 +245,20 @@ function buildDeskSchedule(deskSchedDate:Date){
   }
   
   let displayCells: DisplayCells = new DisplayCells(deskSheet)
-  displayCells.getByName('date').setValue(deskSchedDate.toDateString())
-  displayCells.getByName('date').protect().setWarningOnly(true)
+  displayCells.getByName('date')?.setValue(deskSchedDate.toDateString())
+  displayCells.getByName('date')?.protect().setWarningOnly(true)
   log('deskSchedDate: '+deskSchedDate)
 
   performanceLog("sheet setup")
-  
+
+  var token: string|null = null //token doesn't seem to be required for anything we're doing with WIW API
   const wiwData = getWiwData(token, deskSchedDate, settings)
   performanceLog("load WIW data")
+  if (!wiwData){
+    console.error("Unable to load WIW data")
+    ui.alert("Unable to load WIW data")
+    return
+  }
 
   let deskSchedDateEnd = new Date(deskSchedDate.getTime()+86399000)
   const gCal = CalendarApp.getCalendarById(settings.googleCalendarID)
@@ -255,7 +275,10 @@ function buildDeskSchedule(deskSchedDate:Date){
   
   var deskSchedule = new DeskSchedule(deskSchedDate, wiwData, gCalEvents, settings, deskSheet, displayCells)
   performanceLog("initialize DeskSchedule")
-  
+
+  let openTime = deskSchedule.settings.openTime(deskSchedule.date)
+  let closeTime = deskSchedule.settings.closeTime(deskSchedule.date)
+
   //init timeline
   deskSchedule.timelineInit();                      performanceLog("timeline init")
   deskSchedule.timelineAddAvailabilityAndEvents();  performanceLog("timeline add availability and events")
@@ -265,17 +288,17 @@ function buildDeskSchedule(deskSchedDate:Date){
     deskSchedule.timelineAddStations(deskSchedule.stations.filter(station=>station.name=="HOP" /*|| station.name==deskSchedule.defaultStations.available.name*/), deskSchedule.shifts, false, false)
                                                     performanceLog("timeline add HOP")
     //initial floor balance
-    let dayLength = (deskSchedule.settings.closeTime(deskSchedule.date).getTime() - deskSchedule.settings.openTime(deskSchedule.date).getTime())/3600000
-    let midDay = new Date(deskSchedule.settings.closeTime(deskSchedule.date).getTime()/2 + deskSchedule.settings.openTime(deskSchedule.date).getTime()/2)
+    let dayLength = (closeTime.getTime() - openTime.getTime())/3600000
+    let midDay = new Date(closeTime.getTime()/2 + openTime.getTime()/2)
     midDay.setMinutes(0,0,0)
     if (dayLength>8){
-      deskSchedule.timelineBalanceFloors(deskSchedule.settings.openTime(deskSchedule.date), midDay, false)
-      deskSchedule.timelineBalanceFloors(midDay, deskSchedule.settings.closeTime(deskSchedule.date), false)
-      // deskSchedule.timelineBalanceFloors(deskSchedule.settings.openTime(deskSchedule.date), deskSchedule.settings.closeTime(deskSchedule.date), false)
+      deskSchedule.timelineBalanceFloors(openTime, midDay, false)
+      deskSchedule.timelineBalanceFloors(midDay, closeTime, false)
+      // deskSchedule.timelineBalanceFloors(openTime, closeTime, false)
                                                       performanceLog("timeline balance floors")
                                                       deskSchedule.logDeskData('after init floor balance at close')
     }
-    else deskSchedule.timelineBalanceFloors(deskSchedule.settings.openTime(deskSchedule.date), deskSchedule.settings.closeTime(deskSchedule.date), false);
+    else deskSchedule.timelineBalanceFloors(openTime, closeTime, false);
                                                       performanceLog("timeline balance floors")
                                                       deskSchedule.logDeskData('after init floor balance at open')
     
@@ -360,7 +383,7 @@ class DeskSchedule{
           overstaffMin: 0,
           overstaffCounts: [],
           lowTimes: [],
-          color: "#afb5f5"
+          // color: "#afb5f5"
         },
         {
           index: 2,
@@ -372,7 +395,7 @@ class DeskSchedule{
           overstaffMin: 0,
           overstaffCounts: [],
           lowTimes: [],
-          color: "#f6cf9b"
+          // color: "#f6cf9b"
         },
         {
           index: 3,
@@ -384,7 +407,7 @@ class DeskSchedule{
           overstaffMin: 0,
           overstaffCounts: [],
           lowTimes: [],
-          color: "#aae5a6"
+          // color: "#aae5a6"
         },
         {
           index: 4,
@@ -396,7 +419,7 @@ class DeskSchedule{
           overstaffMin: 0,
           overstaffCounts: [],
           lowTimes: [],
-          color: "#be95d7"
+          // color: "#be95d7"
         },
       ]
     }
@@ -404,14 +427,14 @@ class DeskSchedule{
       {
         index: 0,
         reassignStaffPriority: 0,
-        name: undefined,
-        preferredTag: undefined,
-        minimumStaff: undefined,
-        preferredStaff: undefined,
+        name: "null",
+        preferredTag: null,
+        minimumStaff: 0,
+        preferredStaff: 0,
         overstaffMin: 0,
         overstaffCounts: [],
         lowTimes: [],
-        color: undefined
+        // color: "#fff"
       }
     ]
 
@@ -460,25 +483,26 @@ class DeskSchedule{
       {"id":11762122,"name":"Part-Time Clerk II",                       "group":"Clerk",        "offDeskRatio":  2 / 20,  "picDurationMax":0, "abbreviation":"C2🌗"},
       {"id":11534165,"name":"Part-Time Library Aide",                   "group":"Aide",         "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"AD🌗"},
       
-      {"id":11810398,"name":"Part-Time Applications Analyst",           "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0},
-      {"id":11810399,"name":"Librarian II",                             "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0},
-      {"id":11810400,"name":"Librarian I",                              "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0},
-      {"id":11810401,"name":"Marketing and Communications Specialist",  "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0},
-      {"id":11810402,"name":"Library Technology Specialist",            "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0},
-      {"id":11810403,"name":"Library Special Projects Manager",         "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0},
-      {"id":11810404,"name":"Office Supervisor",                        "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0},
-      {"id":11810405,"name":"Librarian III",                            "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0},
-      {"id":11810406,"name":"Marketing Manager",                        "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0},
-      {"id":11810407,"name":"Library Director",                         "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0},
-      {"id":11810408,"name":"Graphics Specialist",                      "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0},
-      {"id":11810409,"name":"Part-Time Social Media Manager",           "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0},
-      {"id":11810410,"name":"Office Manager",                           "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0},
-      {"id":11810411,"name":"Assistant Library Director",               "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0},
-      {"id":11810412,"name":"Social Media Manager",                     "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0},
-      {"id":11810413,"name":"Executive Secretary",                      "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0},
+      {"id":11810398,"name":"Part-Time Applications Analyst",           "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
+      {"id":11810399,"name":"Librarian II",                             "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
+      {"id":11810400,"name":"Librarian I",                              "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
+      {"id":11810401,"name":"Marketing and Communications Specialist",  "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
+      {"id":11810402,"name":"Library Technology Specialist",            "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
+      {"id":11810403,"name":"Library Special Projects Manager",         "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
+      {"id":11810404,"name":"Office Supervisor",                        "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
+      {"id":11810405,"name":"Librarian III",                            "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
+      {"id":11810406,"name":"Marketing Manager",                        "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
+      {"id":11810407,"name":"Library Director",                         "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
+      {"id":11810408,"name":"Graphics Specialist",                      "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
+      {"id":11810409,"name":"Part-Time Social Media Manager",           "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
+      {"id":11810410,"name":"Office Manager",                           "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
+      {"id":11810411,"name":"Assistant Library Director",               "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
+      {"id":11810412,"name":"Social Media Manager",                     "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
+      {"id":11810413,"name":"Executive Secretary",                      "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
 
       //custom, not in WIW, for annotation events
-      {"id":0,"name":"Annotation Event", "abbreviation":"AN📣"}
+      {"id":1,"name":"Annotation Event","group":"utils", "offDeskRatio":0,"picDurationMax":0,"abbreviation":"AN📣"},
+      {"id":0,"name":"undefined position","group":"utils", "offDeskRatio":0,"picDurationMax":0,"abbreviation":"UNDEFINED"}
     ]
     
     this.ui = SpreadsheetApp.getUi()
@@ -518,12 +542,17 @@ class DeskSchedule{
         let endTime = new Date(s.end_time)
         let idealEarlyMealHour = settings.idealEarlyMealHour.HHMM24toDate(this.date)
         let idealLateMealHour = settings.idealLateMealHour.HHMM24toDate(this.date)
-        let idealMealTime = undefined
+        let idealMealTime:Date|null = null
         //if working 8+ hours, assign whichever mealtime is closest to midpoint of shift
         if (endTime.getHours()-startTime.getHours()>=8){
-          let timeToEarlyMeal = Math.abs((endTime.getTime()+startTime.getTime())/2-idealEarlyMealHour.getTime())
-          let timeToLateMeal = Math.abs((endTime.getTime()+startTime.getTime())/2-idealLateMealHour.getTime())
-          idealMealTime = new Date(timeToEarlyMeal < timeToLateMeal ? idealEarlyMealHour : idealLateMealHour)
+          if (!idealEarlyMealHour || !idealLateMealHour){
+            console.error(`idealEarlyMealHour ${idealEarlyMealHour} or idealLateMealHour ${idealLateMealHour} are undefined on >= 8hr shift of user ${s.user_id}`)
+          }
+          else{
+            let timeToEarlyMeal = Math.abs((endTime.getTime()+startTime.getTime())/2-idealEarlyMealHour.getTime())
+            let timeToLateMeal = Math.abs((endTime.getTime()+startTime.getTime())/2-idealLateMealHour.getTime())
+            idealMealTime = new Date(timeToEarlyMeal < timeToLateMeal ? idealEarlyMealHour : idealLateMealHour)
+          }
         }
 
         let tags = wiwTags.map(tagObj=>tagObj.name)
@@ -544,7 +573,7 @@ class DeskSchedule{
           eventsFormatted,
           idealMealTime,
           false,
-          this.getHighestPosition(wiwUserObj.positions).id,
+          this.getHighestPosition(wiwUserObj.positions)?.id || 0,
           positionGroup,
           tags,
         ))
@@ -565,7 +594,7 @@ class DeskSchedule{
               [],
               this.dayStartTime,
               false,
-              this.getHighestPosition(u.positions).id,
+              this.getHighestPosition(u.positions)?.id  || 0,
               this.positionHierarchy.filter(obj=>obj.id == u.positions[0])[0].group || 'unknown position group'
             ))
           }
@@ -583,7 +612,8 @@ class DeskSchedule{
           }
         })
       }
-      if(settings.earliestDisplayTime.HHMM24toDate(this.date) > this.dayStartTime) this.dayStartTime = settings.earliestDisplayTime.HHMM24toDate(this.date)
+      let earliestDisplayTime = settings.earliestDisplayTime.HHMM24toDate(this.date)||this.dayStartTime
+      if(earliestDisplayTime > this.dayStartTime) this.dayStartTime = earliestDisplayTime
     })
 
     if (this.settings.locationID == 5786790) this.AssignCentralFloors()
@@ -634,10 +664,10 @@ class DeskSchedule{
         //if no eventshifts or not broken by above, make a new shift and add event to it
         let oneoclock = new Date(this.date)
         oneoclock.setHours(13)
-        let nonScheduledStaffShift = new Shift(this, 0, "📣 ")
+        let nonScheduledStaffShift = new Shift(this, 0, "📣 ",undefined,this.dayStartTime,this.dayStartTime)
         nonScheduledStaffShift.floor = this.floors[0]
         nonScheduledStaffShift.events = [event]
-        nonScheduledStaffShift.position = 0
+        nonScheduledStaffShift.position = 1
         nonScheduledStaffShift.startTime = oneoclock
         nonScheduledStaffShift.endTime = oneoclock
         eventShifts.push(nonScheduledStaffShift)
@@ -654,11 +684,19 @@ class DeskSchedule{
     this.sortShiftsByFairRotation(this.shifts)
 
     let genShifts = this.shifts.filter(shift=>shift.tags.includes("Genealogy"))
-    genShifts.forEach(shift=>shift.floor=this.getFloor("Genealogy"))
-    // log('gen shifts:\n'+genShifts.map(shift=>`${this.getPositionById(shift.position).name} - ${shift.name} - ${shift.floor.name}`).join('\n'))
+    let genFloor = this.getFloor("Genealogy")
 
     let asrsShifts = this.shifts.filter(shift=>this.getPositionHierarchyIndex(shift.position) >= this.getPositionHierarchyIndex(this.getPositionByName("Associate Library Specialist").id))
-    asrsShifts.forEach(shift=>shift.floor=this.getFloor("ASRS"))
+    let asrsFloor = this.getFloor("ASRS")
+
+    if (!genFloor || !asrsFloor){
+      console.error("Genealogy/ASRS floors are required, but missing")
+      return
+    }
+    genShifts.forEach(shift=>shift.floor=genFloor)
+    // log('gen shifts:\n'+genShifts.map(shift=>`${this.getPositionById(shift.position).name} - ${shift.name} - ${shift.floor.name}`).join('\n'))
+
+    asrsShifts.forEach(shift=>shift.floor=asrsFloor)
     // log('asrs shifts:\n'+asrsShifts.map(shift=>`${this.getPositionById(shift.position).name} - ${shift.name} - ${shift.floor.name}`).join('\n'))
 
     let nonGenAsrsShifts = this.shifts.filter(shift=>!shift.tags.includes("Genealogy") && this.getPositionHierarchyIndex(shift.position) < this.getPositionHierarchyIndex(this.getPositionByName("Associate Library Specialist").id))
@@ -722,17 +760,19 @@ class DeskSchedule{
     // this.ui.alert(this.shifts.map(shift=>`${shift?.name}: ${shift.floor?.name}`).join('\n'))
   }
 
-  getFloor(floorName:string):Floor{
+  getFloor(floorName:string):Floor|undefined{
     return this.floors.find(floor=>floor.name == floorName)
   }
 
-  getStation(stationName:string):Station{
+  getStation(stationName:string):Station|undefined{
     let matches: Station[] = this.stations.filter(d=>d.name==stationName)
-    if (matches.length<1) SpreadsheetApp.getUi().alert(`station '${stationName}' is required and does not exist in stations:\n${JSON.stringify(this.stations)}`)
+    if (matches.length<1) {
+      SpreadsheetApp.getUi().alert(`station '${stationName}' is required and does not exist in stations:\n${JSON.stringify(this.stations)}`)
+    }
       else return matches[0]
   }
 
-  getStationCountAtTime(shifts: Shift[], station:Station, time:Date, floorName:string = undefined):number{
+  getStationCountAtTime(shifts: Shift[], station:Station, time:Date, floorName:string|undefined = undefined):number{
     let count = 0
     shifts.forEach(shift=>{
       // this.ui.alert(`${time.toLocaleTimeString()}: ${shift.getStationAtTime(time).name}, station.floor:${station.floor}, floorName:${floorName}, shift.floor.name:${shift.floor.name}`)
@@ -806,6 +846,10 @@ class DeskSchedule{
     //Add WIW day annotation
     // console.log('annotationsString:', annotationsString)
     let htDisplayCell = displayCells.getByName('happeningToday')
+    if(!htDisplayCell){
+      this.ui.alert(`happening today cell missing from template!`)
+      return
+    }
     if(happeningTodayRichTextArray.length>2)
       this.deskSheet.insertRowsAfter(htDisplayCell.getRow(), Math.max(0, happeningTodayRichTextArray.length-2))
     displayCells.update(this.deskSheet)
@@ -827,7 +871,7 @@ class DeskSchedule{
   displayPicTimeline(displayCells: DisplayCells){
     //Merge individual shift picTimelines into one timeline of names
     if(!this.settings.generatePicAssignments || this.shifts.length<1) return
-    let picNamesArr = this.shifts[0].picTimeline.map(e=>null as string)
+    let picNamesArr = this.shifts[0].picTimeline.map(e=>"")
     picNamesArr.forEach((status, i)=>{
       let name = ''
       this.shifts.forEach(shift=>{
@@ -837,21 +881,35 @@ class DeskSchedule{
     })
     //Display
     let picTimelineRange = displayCells.getByName2D('picTimeStart', '', 1, this.shifts[0].picTimeline.length)
+    if(!picTimelineRange){
+      console.error(`unable to displayPicTimeline, range not found`)
+      return
+    }
     picTimelineRange.setValues([picNamesArr])
     mergeConsecutiveInRow(picTimelineRange)
   }
   
   //add error alerts when position can't be found
 
-  getPositionById(id: number){
-    return this.positionHierarchy.filter(pos => pos.id == id)[0]
+  getPositionById(id: number):Position{
+    let position = this.positionHierarchy.filter(pos => pos.id == id)[0]
+    if (!position){
+      console.error(`can't find position of id ${id}`)
+      return this.getPositionById(0) //return undefined position
+    }
+    else return position
   }
   
-  getPositionByName(name: string){
-    return this.positionHierarchy.filter(pos => pos.name == name)[0]
+  getPositionByName(name: string):Position{
+    let position = this.positionHierarchy.filter(pos => pos.name == name)[0]
+    if (!position){
+      console.error(`can't find position of name ${name}`)
+      return this.getPositionById(0) //return undefined position
+    }
+    else return position
   }
   
-  getHighestPosition(positions: number[]){ //sometimes, WIW users can be given multiple positions. Deskgen only use one, so we get the highest position in the positionHierarchy
+  getHighestPosition(positions: number[]):Position{ //sometimes, WIW users can be given multiple positions. Deskgen only use one, so we get the highest position in the positionHierarchy
     for (const i in this.positionHierarchy){
       let position = this.positionHierarchy[i]
       if(positions.some(p=>p==position.id)){
@@ -859,9 +917,11 @@ class DeskSchedule{
       }
     }
     this.ui.alert('Contact Corson! These positions are missing definitions:\n' + positions.join('\n'))
+    return this.getPositionById(0)
   }
   
-  getPositionHierarchyIndex(id: number):number{ //convert id to 0-n, where 0 is highest ranked position and n is lowest
+  getPositionHierarchyIndex(id: number|null):number{ //convert id to 0-n, where 0 is highest ranked position and n is lowest
+    if (!id) return this.positionHierarchy.length-1
     return this.positionHierarchy.map(p=>p.id).indexOf(id)
   }
   
@@ -957,22 +1017,26 @@ class DeskSchedule{
     this.logDeskData('after initializing availability and events')
   }
 
-  timelineAddMeals(time:Date = undefined){
+  timelineAddMeals(time:Date){
     if(!this.settings.assignStations || this.shifts.length < 1) return
 
     let mealAssignmentTimeStart = this.dayStartTime
     let mealAssignmentTimeEnd = this.dayEndTime
     let idealEarlyMealHour = this.settings.idealEarlyMealHour.HHMM24toDate(this.date)
     let idealLateMealHour = this.settings.idealLateMealHour.HHMM24toDate(this.date)
-    if (time!=undefined) {
-      let nearestMealTime: Date = Math.abs(idealEarlyMealHour.getTime() - time.getTime()) < Math.abs(idealLateMealHour.getTime() - time.getTime())
-      ? idealEarlyMealHour : idealLateMealHour
-      mealAssignmentTimeStart = new Date(nearestMealTime).addTime(-this.settings.idealMealTimePlusMinusHours)
-      if (time.getTime() != mealAssignmentTimeStart.getTime() - 30*60*1000) return //only assign meals half hour before start of block
-      if (mealAssignmentTimeStart.getTime() < time.getTime())
-          mealAssignmentTimeStart = new Date(time)
-      mealAssignmentTimeEnd = new Date(nearestMealTime).addTime(this.settings.idealMealTimePlusMinusHours)
+    if (!time || !idealEarlyMealHour || !idealLateMealHour){
+      console.error(`unable to add meals to timeline at time ${time}, idealEarlyMealHour ${idealEarlyMealHour}, idealLateMealHour ${idealLateMealHour}`)
+      return
     }
+
+    let nearestMealTime: Date = Math.abs(idealEarlyMealHour.getTime() - time.getTime()) < Math.abs(idealLateMealHour.getTime() - time.getTime())
+    ? idealEarlyMealHour : idealLateMealHour
+    mealAssignmentTimeStart = new Date(nearestMealTime).addTime(-this.settings.idealMealTimePlusMinusHours)
+    if (time.getTime() != mealAssignmentTimeStart.getTime() - 30*60*1000) return //only assign meals half hour before start of block
+    if (mealAssignmentTimeStart.getTime() < time.getTime())
+        mealAssignmentTimeStart = new Date(time)
+    mealAssignmentTimeEnd = new Date(nearestMealTime).addTime(this.settings.idealMealTimePlusMinusHours)
+
     //sort floors by which is most preferable for mealtime when shift is split during mealtime range
     //sort by desc reassignment priority, then by overstaff count desc
     this.updateFloorOverstaffCount(mealAssignmentTimeStart, mealAssignmentTimeEnd)
@@ -981,7 +1045,7 @@ class DeskSchedule{
     //for each floor...
     this.floors.forEach(floor=>{
       let floorShifts = this.shifts.filter(shift=>shift.floor?.name == floor.name)
-      let floorShiftsDuringMealBlock = floorShifts.filter(shift=>mealAssignmentTimeStart <= shift.idealMealTime && shift.idealMealTime < mealAssignmentTimeEnd)
+      let floorShiftsDuringMealBlock = floorShifts.filter(shift=>mealAssignmentTimeStart <= (shift.idealMealTime||0) && (shift.idealMealTime||0) < mealAssignmentTimeEnd)
 
       //for each shift...
       // this.ui.alert(time.toLocaleTimeString()+'\n'+floorShiftsDuringMealBlock.map(shift=>`${shift.name} - ${shift.idealMealTime.getTimeStringHHMM24()}`).join('\n'))
@@ -1054,7 +1118,7 @@ class DeskSchedule{
         ){
           for(let minutes = 0; minutes<this.settings.mealBreakLength*60; minutes+=30){
             shift.setStationAtTime(this.defaultStations.mealBreak, new Date(highestAvailabilityTimes[0].time).addTime(0,minutes))
-            if(highestAvailabilityTimes[0].time.getTime() <= time.getTime()) shift.idealMealTime = undefined
+            if(highestAvailabilityTimes[0].time.getTime() <= time.getTime()) shift.idealMealTime = null
           }
         }
       }
@@ -1088,9 +1152,10 @@ class DeskSchedule{
     // console.log(`after updateFloorOverstaffCount\n\n${this.floors.map(floor=>`${floor.name}\n${floor.overstaffCounts.map(obj=>obj.time.toLocaleTimeString() +' - '+obj.availableCount).join('\n')}`).join('\n\n')}`)
   }
 
-  timelineBalanceFloors(balanceTimeStart:Date = this.settings.openTime(this.date), balanceTimeEnd:Date = this.settings.openTime(this.date), useLowMinimums:boolean=true, initialBalance:boolean=true){
+  timelineBalanceFloors(balanceTimeStart:Date|undefined = this.settings.openTime(this.date), balanceTimeEnd:Date|undefined = this.settings.openTime(this.date), useLowMinimums:boolean=true, initialBalance:boolean=true){
     //exit if there aren't multiple floors to balance
     if (this.floors.length < 2) return
+    if (!balanceTimeStart || !balanceTimeEnd) return
 
     this.updateFloorOverstaffCount(balanceTimeStart, balanceTimeEnd, useLowMinimums)
 
@@ -1100,9 +1165,9 @@ class DeskSchedule{
         (!useLowMinimums && maxDifference(this.floors.map(floor=>floor.overstaffMin)) > 1)
         // || (!useLowMinimums && this.floors.some(floor=>floor.overstaffMin<this.getFloor("ASRS").overstaffMin))
         || (!useLowMinimums && 
-          Math.max(this.getFloor("ASRS").overstaffMin, this.getFloor("Genealogy").overstaffMin)
+          Math.max(this.getFloor("ASRS")?.overstaffMin||0, this.getFloor("Genealogy")?.overstaffMin||0)
           >
-          Math.min(this.getFloor("1st Floor").overstaffMin, this.getFloor("2nd Floor").overstaffMin)
+          Math.min(this.getFloor("1st Floor")?.overstaffMin||0, this.getFloor("2nd Floor")?.overstaffMin||0)
         )
         // || (!useLowMinimums && ([this.getFloor("1st Floor"),this.getFloor("2nd Floor")].some(highPriorityFloor=>(highPriorityFloor.overstaffMin<this.getFloor("ASRS").overstaffMin || highPriorityFloor.overstaffMin<this.getFloor("Genealogy").overstaffMin))))
         || (useLowMinimums && this.floors.some(floor=>floor.overstaffMin<0))
@@ -1280,6 +1345,7 @@ class DeskSchedule{
         return aVal - bVal
       })
       let oldFloor = this.getFloor(shiftToSplit.floor.name)
+      if (!oldFloor) return false
       let shiftToSwapWith = shiftsToSwapWith[0]
       let midShift = new Date((shiftToSplit.endTime.getTime() + shiftToSplit.startTime.getTime())/2)
       midShift.setMinutes(Math.round(midShift.getMinutes() / 30) * 30)
@@ -1413,9 +1479,9 @@ class DeskSchedule{
 
             adjustRating(shiftIndex, stationIndex, "floor priority adjustment", (floorStations.length-stationIndex)*1000)
 
-            if(station.positionPriority.find(pp=>pp.title == this.getPositionById(shift.position).name).priority == 2)
+            if(station.positionPriority.find(pp=>pp.title == this.getPositionById(shift.position).name)?.priority == 2)
               adjustRating(shiftIndex, stationIndex, `position ${this.getPositionById(shift.position).name} is preferred for this station`, 2)
-            if(station.positionPriority.find(pp=>pp.title == this.getPositionById(shift.position).name).priority == 3)
+            if(station.positionPriority.find(pp=>pp.title == this.getPositionById(shift.position).name)?.priority == 3)
               adjustRating(shiftIndex, stationIndex, `position ${this.getPositionById(shift.position).name} is backup only for this station`, -500)
 
             let timeOnProposedStation = onStation ? timeOnCurrentStation : 0
@@ -1424,11 +1490,11 @@ class DeskSchedule{
             if(upcomingAvailability == 0.5 && onStation)
               adjustRating(shiftIndex, stationIndex, "only available for upcoming half hour, stay on current station", 3)
 
-            let position = this.positionHierarchy.find(pos=>pos.id==shift.position)
+            let position = this.getPositionById(shift.position)
             let totalTimeOnPossibleStation = shift.countTotalTimeAtStation(station.name, time)
             
             if (station.name == this.defaultStations.available.name || station.name.includes("Available")){ //the second condition makes it possible to have multiple available assignments with different names for complex priorities
-              let offDeskRatio = position.offDeskRatio
+              let offDeskRatio = position.offDeskRatio||0
               let shiftLength = (shift.endTime.getTime() - shift.startTime.getTime())/3600000
               shiftLength -= shiftLength>=8 ? 0.5 : 0 // don't count meal time of 8 hr shifts
               let targetOffDeskTimeTotal = shiftLength * offDeskRatio
@@ -1439,7 +1505,7 @@ class DeskSchedule{
                 +
                 shift.countTotalTimeAtStation(this.defaultStations.programMeeting.name, time, shift.startTime)/2
 
-              if (position.offDeskRatio <= 0)
+              if (offDeskRatio <= 0)
                 adjustRating(shiftIndex, stationIndex, "position not assigned off desk time", -1000000)
               else{
                 //overcomplicating this? could it just be odtHoursNeeded / undefinedHoursLeft?
@@ -1593,13 +1659,19 @@ class DeskSchedule{
     ){/*continue*/} else return false
 
     //ForXhoursperdayforeachstaff
-    if(station.hourLimitType == "For X hours per day for each staff" && this.getTotalStationCount(shift, station.name, time) >= station.hourLimit)
-      return false
-
+    if(station.hourLimitType == "For X hours per day for each staff"){
+      if(!station.hourLimit){
+        console.error(`station ${station.name} has hour limit of ${station.hourLimitType} but an hourLimit of ${station.hourLimit}, all staff always ineligible`)
+        return false
+      }
+      else if(this.getTotalStationCount(shift, station.name, time) >= station.hourLimit){
+        return false
+      }
+    }
     return true
   }
 
-  stationIsWithinTimeLimits(station: Station, time: Date){
+  stationIsWithinTimeLimits(station: Station, time: Date):boolean{
     //chack day of week
     if (station.days[time.getDay()] == 0)
       return false
@@ -1615,13 +1687,20 @@ class DeskSchedule{
     else if (station.assignDuring == "Always")
       withinLimit = true
 
-    else if (
-      station.assignDuring == "Specific Time"
-      && (time >= station.limitToStartTime || !station.limitToStartTime)
-      && (time < station.limitToEndTime || !station.limitToEndTime)
-    ) withinLimit = true
+    else if (station.assignDuring == "Specific Time"){
+      if (!station.limitToStartTime || !station.limitToEndTime){
+        console.error(`station ${station.name} has assignDuring of ${station.assignDuring} but limitToStartTime=${station.limitToStartTime} and limitToEndTime=${station.limitToEndTime}, all staff always ineligible`)
+        return false
+      }
+      if ((time >= station.limitToStartTime || !station.limitToStartTime) && (time < station.limitToEndTime || !station.limitToEndTime))
+      withinLimit = true
+    }
 
     else if (station.assignDuring == "X to Y hours after open"){
+      if(!station.limitXHours||!station.limitYHours){
+        console.error(`station ${station.name} has assignDuring of ${station.assignDuring} but limitXHours=${station.limitXHours} and limitYHours=${station.limitYHours}, all staff always ineligible`)
+        return false
+      }
       let startTimeFromOpen = new Date(this.settings.openTime(this.date))
       let endTimeFromOpen = new Date(this.settings.openTime(this.date))
       startTimeFromOpen.addTime(0, station.limitXHours*60)
@@ -1631,6 +1710,10 @@ class DeskSchedule{
     }
     
     else if(station.assignDuring == "X to Y hours before close"){
+      if(!station.limitXHours||!station.limitYHours){
+        console.error(`station ${station.name} has assignDuring of ${station.assignDuring} but limitXHours=${station.limitXHours} and limitYHours=${station.limitYHours}, all staff always ineligible`)
+        return false
+      }
       let startTimeFromClose = new Date(this.settings.closeTime(this.date))
       let endTimeFromClose = new Date(this.settings.closeTime(this.date))
       startTimeFromClose.addTime(0, -Math.abs(station.limitXHours*60))
@@ -1755,8 +1838,9 @@ class DeskSchedule{
 
   displayTimeline(){
     //Add columns to match >=12hr schedules
-    if (this.shifts[0]?.stationTimeline.length > 23){
-      this.deskSheet.insertColumnsAfter(this.displayCells.getByName("timeStart").getColumn(), this.shifts[0]?.stationTimeline.length-23)
+    let timeStartCell = this.displayCells.getByName("timeStart")
+    if (timeStartCell && this.shifts[0]?.stationTimeline.length > 23){
+      this.deskSheet.insertColumnsAfter(timeStartCell.getColumn(), this.shifts[0]?.stationTimeline.length-23)
       this.displayCells.update(this.deskSheet)
     }
     //Add times to timeline - need to test if this works for <830am >8pm timelines
@@ -2120,7 +2204,7 @@ class DeskSchedule{
     }
   }
 
-  shortenFullName(name:string){ //takes full name, returns first name plus as many letters from last name as is needed to make it unique among all other names on schedule
+  shortenFullName(name:string):string{ //takes full name, returns first name plus as many letters from last name as is needed to make it unique among all other names on schedule
     if (!name.includes(' ')) name += ' NoLastName'
     let nameList = this.allOplNames.map(name=>name.includes(' ')? name : name+' NoLastName')
     for(let i=0;i<name.length;i++){
@@ -2128,30 +2212,31 @@ class DeskSchedule{
       if (nameList.filter(n=>n.split(' ')[0]+n.split(' ')[1].substring(0,i)==name.split(' ')[0]+name.split(' ')[1].substring(0,i)).length>1) continue
       return (name.split(' ')[0]+' '+name.split(' ')[1].substring(0,i)).trim()
     }
+    return name
   }
 }
 
 class Station{
   constructor(
-    id: number = null,
+    id: number = -1,
     color: ColorHex = "#ffffff",
     name: string,
     numOfStaff:number = 1,
-    floor: string = null,
+    floor: string|null = null,
     positionPriority: PositionPriority[] = [],
     duration: number = 2,
-    hourLimit: number = null,
+    hourLimit: number|null = null,
     hourLimitType: HourLimitType = "None",
     assignDuring: AssignDuring = "While open",
-    limitXHours: number = 0,
-    limitYHours: number = 0,
-    limitToStartTime: Date = null,
-    limitToEndTime: Date = null,
+    limitXHours: number|null = 0,
+    limitYHours: number|null = 0,
+    limitToStartTime: Date|null = null,
+    limitToEndTime: Date|null = null,
     days: (1|0)[] = [1,1,1,1,1,1,1],
     requiredTags:string[] = [],
     preferredTags:string[] = []
   ){
-    this.id = null
+    this.id = id
     this.color = color
     this.name = name
     this.floor = floor
@@ -2193,14 +2278,14 @@ class Shift{
     deskSchedule: DeskSchedule,
     user_id: number,
     name: string,
-    email: string = undefined,
-    startTime: Date = undefined,
-    endTime: Date = undefined,
+    email: string = "dev@omahalibrary.org",
+    startTime: Date,
+    endTime: Date,
     events: ShiftEvent[] = [],
-    idealMealTime: Date = undefined,
+    idealMealTime: Date|null = null,
     assignedPic: Boolean = false,
-    position: number = undefined,
-    positionGroup: string = undefined,
+    position: number = 0,
+    positionGroup: string = "",
     tags: string[] = [],
     stationTimeline: Station[] = [],
     noteTimeline:string[] = [],
@@ -2239,7 +2324,7 @@ class Shift{
   }
   getPicStatusAtTime(time:Date):boolean{
     let halfHoursSinceDayStartTime = Math.round((time.getTime() - this.deskSchedule.dayStartTime.getTime())/1000/60/60*2)
-    if (halfHoursSinceDayStartTime < 0  || halfHoursSinceDayStartTime >= this.stationTimeline.length) return undefined
+    if (halfHoursSinceDayStartTime < 0  || halfHoursSinceDayStartTime >= this.stationTimeline.length) return false
     return this.picTimeline[halfHoursSinceDayStartTime]
   }
   setStationAtTime(station:Station, time:Date){
@@ -2289,7 +2374,7 @@ class Shift{
   
   countHowLongOverAssignmentLength(stationName:string, time:Date):number{
     let hoursAtCurrentStation = this.countHowLongAtStation(stationName, time)
-    let maxHoursAtCurrentStation = this.deskSchedule.getStation(stationName).duration
+    let maxHoursAtCurrentStation = this.deskSchedule.getStation(stationName)?.duration||0
     let hoursPastAssignmentLength = hoursAtCurrentStation < maxHoursAtCurrentStation ? -1 : hoursAtCurrentStation - maxHoursAtCurrentStation
     return hoursPastAssignmentLength
   }
@@ -2446,11 +2531,12 @@ class DisplayCells{
       if(typeof dc.col !== 'number' || dc.row <1)console.error(`display cell col is not a number greater than 0: ${JSON.stringify(dc)}`)
       })
   }
-  getByName(name:string, floor:string=''):GoogleAppsScript.Spreadsheet.Range{
+  getByName(name:string, floor:string=''):GoogleAppsScript.Spreadsheet.Range|undefined{
     let matches: DisplayCell[] = this.list.filter(d=>d.name==name)
     // console.log(matches[0], matches[0].a1)
     if (matches.length<1) {
       console.error(`no display cells with name '${name}' and floor '${floor}' in displayCells:\n${JSON.stringify(this.list)}`)
+    console.error(`unable to find display cell name ${name} floor ${floor}!`)
     return undefined
   }
       else return this.deskSheet.getRange(matches[0].a1)
@@ -2459,12 +2545,12 @@ class DisplayCells{
     let matches: DisplayCell[] = this.list.filter(d=>d.name==name)
     if (matches.length<1) {
       console.error(`no display cells with name '${name}' and floor '${floor}' in displayCells:\n${JSON.stringify(this.list)}`)
-    return undefined
+    return []
   }
       else return this.deskSheet.getRangeList((matches.map(dc=>dc.a1))).getRanges()
   }
-  getByNameColumn(name:string, floor:string='', columnLength:number):GoogleAppsScript.Spreadsheet.Range{
-    if(columnLength<1) return //avoid error calling getRange on 0 length column
+  getByNameColumn(name:string, floor:string='', columnLength:number):GoogleAppsScript.Spreadsheet.Range|undefined{
+    if(columnLength<1) return undefined//avoid error calling getRange on 0 length column
     let matches: DisplayCell[] = this.list.filter(d=>d.name==name)
     // console.log(matches[0], matches[0].a1)
     if (matches.length<1) {
@@ -2474,17 +2560,17 @@ class DisplayCells{
     else return this.deskSheet.getRange(matches[0].row, matches[0].col, columnLength, 1)
   }
   getAllByNameColumn(name:string, floor:string='', columnLength:number):GoogleAppsScript.Spreadsheet.Range[]{
-    if(columnLength<1) return //avoid error calling getRange on 0 length column
+    if(columnLength<1) return []//avoid error calling getRange on 0 length column
     let matches: DisplayCell[] = this.list.filter(d=>d.name==name)
     // console.log(matches[0], matches[0].a1)
     if (matches.length<1) {
       console.error(`no display cells with name '${name}' and floor '${floor}' in displayCells:\n${JSON.stringify(this.list)}`)
-      return undefined
+      return []
     }
     // else return this.deskSheet.getRange(matches[0].row, matches[0].col, columnLength, 1)
     else return this.deskSheet.getRangeList(matches.map(match => this.deskSheet.getRange(match.row, match.col, columnLength, 1).getA1Notation())).getRanges()
   }
-  getByName2D(name:string, floor:string='', numRows:number, numColumns:number):GoogleAppsScript.Spreadsheet.Range{
+  getByName2D(name:string, floor:string='', numRows:number, numColumns:number):GoogleAppsScript.Spreadsheet.Range|undefined{
     let matches: DisplayCell[] = this.list.filter(d=>d.name==name)
     // console.log(matches[0], matches[0].a1)
     if (matches.length<1) {
@@ -2498,7 +2584,7 @@ class DisplayCells{
     // console.log(matches[0], matches[0].a1)
     if (matches.length<1) {
       console.error(`no display cells with name '${name}' and floor '${floor}' in displayCells:\n${JSON.stringify(this.list)}`)
-      return undefined
+      return []
     }
       else return matches.map(match=>this.deskSheet.getRange(match.row, match.col,numRows, numColumns))
   }
@@ -2519,7 +2605,7 @@ class Settings{
     let settingsJSON = getSettingsJSON()
     Object.assign(this, JSON.parse(settingsJSON, dateTimeReviver))
     
-    function dateTimeReviver(key:string, value:string) {
+    function dateTimeReviver(key:string, value:string|null) {
       var a;
       if (typeof value === 'string' && value.includes(":00.000Z")) {
         let revivedDate = new Date(value)
@@ -2528,7 +2614,7 @@ class Settings{
         revivedDate.setFullYear(date.getFullYear())
         return revivedDate
       }
-      value = value === null? undefined : value
+      // value = value === null? undefined : value
       return value;
     }
     
@@ -2536,11 +2622,21 @@ class Settings{
   }
 
   openTime(date:Date): Date{
-    return this.openHours[date.getDay()].open.HHMM24toDate(date)
+    let time = this.openHours[date.getDay()].open.HHMM24toDate(date)
+    if (!time){
+      console.error(`deskschedule openTime is undefined.`)
+      return new Date(new Date(date).setHours(9,0,0,0))
+    }
+    return time
   }
 
   closeTime(date:Date): Date{
-    return this.openHours[date.getDay()].close.HHMM24toDate(date)
+    let time = this.openHours[date.getDay()].close.HHMM24toDate(date)
+    if (!time){
+      console.error(`deskschedule closeTime is undefined.`)
+      return new Date(new Date(date).setHours(20,0,0,0))
+    }
+    return time
   }
 }
   
@@ -2554,7 +2650,7 @@ function getScriptProperty(key:string):string {
   return property
 }
 
-function getWiwData(token:string, deskSchedDate:Date, settings: Settings):WiwData{
+function getWiwData(token:string|null, deskSchedDate:Date, settings: Settings):WiwData|undefined{
   let ui = SpreadsheetApp.getUi()
   let wiwData:WiwData = new WiwData()
   //Get Token
@@ -2769,13 +2865,17 @@ Date.prototype.getTimeStringHH12 = function(){
   else return this.toLocaleTimeString().split(':').slice(0,2).join(':')
 }
 interface String{
-  HHMM24toDate: (date?:Date)=>Date
+  HHMM24toDate: (date:Date)=>Date|undefined
 }
-String.prototype.HHMM24toDate = function(date:Date = new Date()): Date {
+String.prototype.HHMM24toDate = function(date:Date|undefined): Date|undefined {
+  if (!date) date = new Date()
   let string = this.valueOf()
   if ((/^\d{1,2}\:?\d{2}$/.test(string)))
     return new Date(date.getFullYear(), date.getMonth(), date.getDate(), parseInt(this.split(':')[0]), parseInt(this.split(':')[1]))
-  else console.error(`${this} is not a valid HH:MM time string and can't be converted into a date.`)
+  else {
+    console.error(`${this} is not a valid HH:MM time string and can't be converted into a date.`)
+    return undefined
+  }
 }
 
 function NewUID(arr:{id:number}[]){
@@ -2810,6 +2910,10 @@ function showAnchor(header:string, message:string, linkText:string, url:string) 
 function concatRichText(richTextValueArray:GoogleAppsScript.Spreadsheet.RichTextValue[]):GoogleAppsScript.Spreadsheet.RichTextValueBuilder { //modified from https://stackoverflow.com/questions/76546174/how-to-merge-two-rich-text-cells-that-each-contain-urls
   // remove the first to start the merge
   let first = richTextValueArray.shift()
+  if (!first){
+    console.error("richTextValueArray is empty, unable to concatRichText")
+    return SpreadsheetApp.newRichTextValue().setText("")
+  }
   let result = first.getText()
   // merge all text into one
   richTextValueArray.forEach( next => result = result + next.getText())

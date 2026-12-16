@@ -30,7 +30,7 @@ interface SettingsStation{
   id: number
   color: ColorHex
   name: string
-  floor: string
+  floor: string|null
   positionPriority: PositionPriority[]
   duration: number
   hourLimit: number|null
@@ -107,7 +107,7 @@ interface Station{
   id: number
   color: ColorHex
   name: string
-  floor: string
+  floor: string|null
   positionPriority: PositionPriority[]
   duration: number
   hourLimit: number|null
@@ -163,11 +163,11 @@ interface Floor{
   index: number
   reassignStaffPriority: number
   name: string
-  preferredTag: string
+  preferredTag: string|null
   minimumStaff: number
   preferredStaff: number
   overstaffMin: number
-  color: ColorHex
+  // color: ColorHex
   overstaffCounts: {time: Date, availableCount: number}[];
   lowTimes: Date[];
 }
@@ -187,7 +187,7 @@ interface Shift{
   startTime: Date
   endTime: Date
   events: ShiftEvent[]
-  idealMealTime: Date
+  idealMealTime: Date|null
   assignedPic: Boolean
   position: number //WIW position ID
   positionGroup: string
@@ -209,7 +209,7 @@ interface Duty{
   id: number
   title: string
   staffType: string
-  staffName?: string
+  staffName: string
 }
 
 interface DutyListPreclean {
@@ -232,8 +232,17 @@ interface DutyList {
   limitYHours:number
   limitType:DutyListLimitType
   days:(1|0)[]
-  startTime?:Date
-  endTime?:Date
+  startTime:Date
+  endTime:Date
+}
+
+interface Position{
+  id:number
+  name:string
+  group:string
+  picDurationMax:number
+  offDeskRatio:number
+  abbreviation:string
 }
 
 interface DeskSchedule{
@@ -261,7 +270,7 @@ interface DeskSchedule{
     mealBreak: Station,
     offFloorStation: Station
   }
-  positionHierarchy: {id:number, name:string, group?:string, picDurationMax?:number, offDeskRatio?:number, abbreviation?:string}[]
+  positionHierarchy: Position[]
   floors: Floor[]
   allOplNames: string[]
 }

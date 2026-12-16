@@ -6,7 +6,6 @@
         "allowJs": true,
         "ignoreDeprecations": "6.0",
         "types": ["*"],
-        "strictNullChecks":false
     },
     "files": [
         "deskgen.ts",
