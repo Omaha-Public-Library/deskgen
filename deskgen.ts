@@ -483,22 +483,22 @@ class DeskSchedule{
       {"id":11762122,"name":"Part-Time Clerk II",                       "group":"Clerk",        "offDeskRatio":  2 / 20,  "picDurationMax":0, "abbreviation":"C2🌗"},
       {"id":11534165,"name":"Part-Time Library Aide",                   "group":"Aide",         "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"AD🌗"},
       
-      {"id":11810398,"name":"Part-Time Applications Analyst",           "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
-      {"id":11810399,"name":"Librarian II",                             "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
-      {"id":11810400,"name":"Librarian I",                              "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
-      {"id":11810401,"name":"Marketing and Communications Specialist",  "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
-      {"id":11810402,"name":"Library Technology Specialist",            "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
-      {"id":11810403,"name":"Library Special Projects Manager",         "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
-      {"id":11810404,"name":"Office Supervisor",                        "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
-      {"id":11810405,"name":"Librarian III",                            "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
-      {"id":11810406,"name":"Marketing Manager",                        "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
-      {"id":11810407,"name":"Library Director",                         "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
-      {"id":11810408,"name":"Graphics Specialist",                      "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
-      {"id":11810409,"name":"Part-Time Social Media Manager",           "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
-      {"id":11810410,"name":"Office Manager",                           "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
-      {"id":11810411,"name":"Assistant Library Director",               "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
-      {"id":11810412,"name":"Social Media Manager",                     "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
-      {"id":11810413,"name":"Executive Secretary",                      "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"?"},
+      {"id":11810398,"name":"Part-Time Applications Analyst",           "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"???"},
+      {"id":11810399,"name":"Librarian II",                             "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"???"},
+      {"id":11810400,"name":"Librarian I",                              "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"???"},
+      {"id":11810401,"name":"Marketing and Communications Specialist",  "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"???"},
+      {"id":11810402,"name":"Library Technology Specialist",            "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"???"},
+      {"id":11810403,"name":"Library Special Projects Manager",         "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"???"},
+      {"id":11810404,"name":"Office Supervisor",                        "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"???"},
+      {"id":11810405,"name":"Librarian III",                            "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"???"},
+      {"id":11810406,"name":"Marketing Manager",                        "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"???"},
+      {"id":11810407,"name":"Library Director",                         "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"???"},
+      {"id":11810408,"name":"Graphics Specialist",                      "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"???"},
+      {"id":11810409,"name":"Part-Time Social Media Manager",           "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"???"},
+      {"id":11810410,"name":"Office Manager",                           "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"???"},
+      {"id":11810411,"name":"Assistant Library Director",               "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"???"},
+      {"id":11810412,"name":"Social Media Manager",                     "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"???"},
+      {"id":11810413,"name":"Executive Secretary",                      "group":"Departments",  "offDeskRatio":  0 / 40,  "picDurationMax":0, "abbreviation":"???"},
 
       //custom, not in WIW, for annotation events
       {"id":1,"name":"Annotation Event","group":"utils", "offDeskRatio":0,"picDurationMax":0,"abbreviation":"AN📣"},
@@ -1494,16 +1494,13 @@ class DeskSchedule{
             let totalTimeOnPossibleStation = shift.countTotalTimeAtStation(station.name, time)
             
             if (station.name == this.defaultStations.available.name || station.name.includes("Available")){ //the second condition makes it possible to have multiple available assignments with different names for complex priorities
+              let countStartTime = new Date(Math.max(shift.startTime.getTime(), this.settings.openTime(this.date).getTime()))
               let offDeskRatio = position.offDeskRatio||0
-              let shiftLength = (shift.endTime.getTime() - shift.startTime.getTime())/3600000
+              let shiftLength = (shift.endTime.getTime() - countStartTime.getTime())/3600000
               shiftLength -= shiftLength>=8 ? 0.5 : 0 // don't count meal time of 8 hr shifts
               let targetOffDeskTimeTotal = shiftLength * offDeskRatio
-              let totalTimeOffDesk =
-                shift.countTotalTimeAtStation(this.defaultStations.available.name, time, shift.startTime)
-                +
-                shift.countTotalTimeAtStation("Shelving", time, shift.startTime)
-                +
-                shift.countTotalTimeAtStation(this.defaultStations.programMeeting.name, time, shift.startTime)/2
+
+              let totalTimeOffDesk = shift.countTotalTimeOffDesk(time, countStartTime)
 
               if (offDeskRatio <= 0)
                 adjustRating(shiftIndex, stationIndex, "position not assigned off desk time", -1000000)
@@ -1778,9 +1775,9 @@ class DeskSchedule{
       if(!this.settings.changeOnTheHour || time.getMinutes()==0){
 
         this.shifts.sort((shiftA, shiftB)=>
-          shiftA.countPicHoursTotal() - shiftB.countPicHoursTotal()
+          shiftA.countTotalPicHours() - shiftB.countTotalPicHours()
         )
-          // console.log(`${time.getTimeStringHHMM12()} - pics sorted by total pic hours, ascending:\n${this.shifts.map(s=>`${s.name.substring(0,9)}, ${s.countPicHoursTotal().toFixed(1)} total`).join('\n')}`)
+          // console.log(`${time.getTimeStringHHMM12()} - pics sorted by total pic hours, ascending:\n${this.shifts.map(s=>`${s.name.substring(0,9)}, ${s.countTotalPicHours().toFixed(1)} total`).join('\n')}`)
   
         //sort by descending first to prioritize reassigning current PIC until their max time or conflict is reached
         this.shifts.sort((shiftA, shiftB)=>{
@@ -2036,31 +2033,36 @@ class DeskSchedule{
           })
         }
         // console.log(`${dutyList.title}:\n${shiftsWithinTimeLimit.map(shift=>shift.name).join('\n')}`)
-
+        let clerkPositions = [11534162,11534163,11762122]
         dutyList.duties.forEach((duty) => {
           //find first shift in shiftsWithinTimeLimit who meets staffType.... why am I finding and not just filtering sWTL?
           let firstEligibleShift = this.shifts.find(shift=>{
             let eligibleStaff = shiftsWithinTimeLimit
               .filter(s=>{
-                if     (duty.staffType=="All staff" || duty.staffType=="Aides preferred") return true
+                if (duty.staffType=="All staff" || duty.staffType=="Aides preferred") return true
                 else if(duty.staffType=="Aides only" && s.position == 11534165) return true
                 else if(duty.staffType=="All except Aides" && s.position != 11534165) return true
+                else if(duty.staffType=="Clerks only" && clerkPositions.includes(s.position)) return true
                 else if(duty.staffType=="PICs only" && s.isPIC) return true
                 return false
               })
             let eligibleAides = shiftsWithinTimeLimit.filter(s=>s.position == 11534165)
             if (duty.staffType=="Aides preferred" && eligibleAides.length>0) return eligibleAides.some(s=>s?.name == shift?.name)
+
+            let eligibleClerks = shiftsWithinTimeLimit.filter(s=>clerkPositions.includes(s.position))
+            if (duty.staffType=="Clerks preferred" && eligibleClerks.length>0) return eligibleClerks.some(s=>s?.name == shift?.name)
+            
             return eligibleStaff.some(s=>s?.user_id == shift?.user_id)
           })
           if(firstEligibleShift != undefined){
             //assign first eligible staff
-            duty.staffName = firstEligibleShift==undefined ? "" : firstEligibleShift?.name //+ (dutiesStaffShifts[0].isPIC?'*':'')
+            duty.staffName = firstEligibleShift.name //+ (dutiesStaffShifts[0].isPIC?'*':'')
             //move staff to end of assignment queue
             this.shifts.sort((shiftA, shiftB)=>{
               return shiftA.user_id==firstEligibleShift.user_id ? 1 : shiftB.user_id==firstEligibleShift.user_id ? -1 : 0
             })
           }
-          else duty.staffName = ""
+          else duty.staffName = ""//"no_eligible_staff_available!"
         })
       })
 
@@ -2096,9 +2098,9 @@ class DeskSchedule{
         let dutyRange = this.deskSheet.getRange(listDutiesCells[i].getRow(), listDutiesCells[i].getColumn(), dutyList.duties.length, 1)
         let staffRange = this.deskSheet.getRange(listStaffCells[i].getRow(), listStaffCells[i].getColumn(), dutyList.duties.length, 1)
         let checkRange = this.deskSheet.getRange(listCheckCells[i].getRow(), listCheckCells[i].getColumn(), dutyList.duties.length, 1)
-        titleCell.setValue(`${dutyList.title} ${dutyList.startTime.toLocaleTimeString('en', {hour: 'numeric', minute:'numeric'}).replace(" AM","").replace(" PM","")} - ${dutyList.endTime.toLocaleTimeString('en', {hour: 'numeric', minute:'numeric'})}`)
+        titleCell.setValue(`${dutyList.title} ${dutyList.startTime?.toLocaleTimeString('en', {hour: 'numeric', minute:'numeric'}).replace(" AM","").replace(" PM","")} - ${dutyList.endTime?.toLocaleTimeString('en', {hour: 'numeric', minute:'numeric'})}`)
         dutyRange.setValues(dutyList.duties.map(duty=>[duty.title]))
-        staffRange.setValues(dutyList.duties.map(duty=>[this.shortenFullName(duty.staffName)+(duty.staffName.includes('*')?'*':'')]))
+        staffRange.setValues(dutyList.duties.map(duty=>[this.shortenFullName(duty.staffName||"?")+(duty.staffName?.includes('*')?'*':'')]))
         checkRange.insertCheckboxes()
       }
 
@@ -2388,6 +2390,15 @@ class Shift{
     }
     return count
   }
+
+  countTotalTimeOffDesk(beforeTime:Date = this.deskSchedule.dayEndTime, afterTime:Date = this.deskSchedule.dayStartTime):number{
+    let count = this.countTotalTimeAtStation(this.deskSchedule.defaultStations.available.name, beforeTime, afterTime)
+      +
+      this.countTotalTimeAtStation("Shelving", beforeTime, afterTime)
+      +
+      this.countTotalTimeAtStation(this.deskSchedule.defaultStations.programMeeting.name, beforeTime, afterTime)/2
+    return count
+  }
   
   countAvailabilityLength(start:Date = this.startTime, end:Date = this.endTime){
     let count=0
@@ -2398,7 +2409,7 @@ class Shift{
     return count
   }
 
-  countPicHoursTotal():number{
+  countTotalPicHours():number{
     return this.picTimeline.reduce((acc,cur)=>acc+(cur?0.5:0),0)
   }
 

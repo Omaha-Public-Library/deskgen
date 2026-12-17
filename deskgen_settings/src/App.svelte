@@ -73,8 +73,8 @@
     // );
     // loadSettings() //for testing with dummy data
     //     switch between these two ^v for offline ^ testing
-    var settings:Settings = $state(undefined)
-    google.script.run.withSuccessHandler(loadSettings).getSettingsJSON()
+
+    var settings:Settings = $state(google.script.run.withSuccessHandler(loadSettings).getSettingsJSON())
 
     let settingsString = $derived(JSON.stringify(settings))
     let settingsHaveChanged = $derived(settingsString !== prevSettings)
@@ -228,7 +228,7 @@
             "preferredTags": ""
         })
     }
-    function NewUID(arr:{id:number}[]){
+    function NewUID(arr:{id?:number|undefined}[]){
         for (let i=0;i<10000;i++){
             if (arr.every(el=>el.id != i)){
                 return i
@@ -237,7 +237,7 @@
         return 0
     }
 
-    function loadSettings(json:string){
+    function loadSettings(json:string):Settings{
 
         prevSettings = json.repeat(1) //clone string
         // var settings:Settings = JSON.parse(json)
@@ -257,9 +257,9 @@
         if ("defragPrePass" in settings) delete settings.defragPrePass
         if ("strictPrioritizeManagerOffDeskTime" in settings) delete settings.strictPrioritizeManagerOffDeskTime
         if ("assignmentLength" in settings) delete settings.assignmentLength
-        if (!("showTimingDetails" in settings)) settings.showTimingDetails = false
+        if (!("showTimingDetails" in settings)) {settings.showTimingDetails = false}
 
-        settings.stations.forEach((station:SettingPreclean) => {
+        (settings.stations as StationPreclean[]).forEach((station:StationPreclean) => {
             if (!("id" in station)) station.id = NewUID(settings.stations)
             if(station.limitToStartTime?.includes("Z")) station.limitToStartTime = dateToHHMM(station.limitToStartTime)
             if(station.limitToEndTime?.includes("Z")) station.limitToEndTime = dateToHHMM(station.limitToEndTime)
@@ -318,6 +318,7 @@
             if (!("days" in dutyList) || dutyList.days.length!=7) dutyList.days = [1,1,1,1,1,1,1]
             dutyList.duties.forEach((duty:DutyPreclean) => {
                 if (!("id" in duty)) duty.id = NewUID(dutyList.duties)
+                if (!("staffName" in duty)) duty.staffName = null
             })
             if ("startTime" in dutyList) {
                 delete dutyList.startTime
@@ -326,7 +327,7 @@
                 delete dutyList.endTime
             }
         })
-        // return settings
+        return settings
     }
     function saveSettings(){
         saving = true
@@ -818,7 +819,7 @@ role="navigation" aria-label="Main" style="min-height: 760px">
     {@const invalidTime = station.assignDuring==assignDuringOptions[2] && (station.limitToEndTime==null || station.limitToStartTime==null || !(/^\d{1,2}\:?\d{2}$/.test(station.limitToStartTime)) || !(/^\d{1,2}\:?\d{2}$/.test(station.limitToEndTime)))}
         {#if !settings.showTimingDetails || settings.stations[index].days.some((day, i)=> (day==1 && filterDays[i]==1) ) || settings.stations[index].days.join('')=="0000000"}
 
-        <div class="{station.floor == "" ? (settings.locationID == 5786790 ? "AllFloors" : "") : station.floor.replaceAll(' ', '')} stationContainer" style="--hoverColor: {station.color=="#ffffff"?"#999":station.color}">
+        <div class="{station.floor == "" ? (settings.locationID == 5786790 ? "AllFloors" : "") : station.floor?.replaceAll(' ', '')} stationContainer" style="--hoverColor: {station.color=="#ffffff"?"#999":station.color}">
         <!-- ; filter: opacity({station.numOfStaff===0?"25":"100"}%) -->
             <span class="handle" use:dragHandle>⠿</span>
             <span>  <input type="color" bind:value={station.color}>     </span>
@@ -1076,19 +1077,21 @@ role="navigation" aria-label="Main" style="min-height: 760px">
                         <input bind:value={duty.title}>
                         <select bind:value={duty.staffType}>
                             <option>All staff</option>
+                            <option>PICs only</option>
+                            <option>Clerks preferred</option>
+                            <option>Clerks only</option>
                             <option>Aides preferred</option>
                             <option>Aides only</option>
                             <option>All except Aides</option>
-                            <option>PICs only</option>
                         </select>
                         <button class="dutyDel" title="Delete list" onclick={ ()=> delItem(dutyList.duties, i)}>⨯</button>
                     </div>
                 {/each}
             </div>
-            <button class="dutyAdd" onclick={ ()=> dutyList.duties.push({"title":"","staffType":"All staff","id":NewUID(dutyList.duties)})}>Add duty</button>
+            <button class="dutyAdd" onclick={ ()=> dutyList.duties.push({"title":"","staffType":"All staff","id":NewUID(dutyList.duties),"staffName":null})}>Add duty</button>
         </div>
     {/each}
-    <button class="dutyListAdd flexItem" onclick={ ()=> settings.dutyLists.push({"title":"Duty List","floor":"","duties":[{"title":"","staffType":"All staff","id":0}],"limitXHours":0.5,"limitYHours":0,"limitType":"before open","id":NewUID(settings.dutyLists),"days":[1,1,1,1,1,1,1]})}>Add list</button>
+    <button class="dutyListAdd flexItem" onclick={ ()=> settings.dutyLists.push({"title":"Duty List","floor":"","duties":[{"title":"","staffType":"All staff","id":0,"staffName":null}],"limitXHours":0.5,"limitYHours":0,"limitType":"before open","id":NewUID(settings.dutyLists),"days":[1,1,1,1,1,1,1]})}>Add list</button>
     </div>
 </div>
 

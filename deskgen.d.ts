@@ -46,7 +46,7 @@ interface SettingsStation{
   preferredTags: string
 }
 
-interface SettingPreclean{
+interface StationPreclean{
   id?: number
   color: ColorHex
   name: string
@@ -202,21 +202,21 @@ interface DutyPreclean{
   id?: number
   title: string
   staffType: string
-  staffName?: string
+  staffName?: string|null
 }
 
 interface Duty{
   id: number
   title: string
   staffType: string
-  staffName: string
+  staffName: string|null
 }
 
 interface DutyListPreclean {
   id?:number
   title:string
   floor:string
-  duties:Duty[]
+  duties:DutyPreclean[]
   limitXHours:number
   limitYHours:number
   limitType:DutyListLimitType
@@ -232,8 +232,8 @@ interface DutyList {
   limitYHours:number
   limitType:DutyListLimitType
   days:(1|0)[]
-  startTime:Date
-  endTime:Date
+  startTime?:Date
+  endTime?:Date
 }
 
 interface Position{
