@@ -43,8 +43,6 @@
     have events check for station name that matches event name, and use that station color on calendar - would allow calendar to schedule one-off/non weekly/irregular stations
     improve lead PIC assignment - seperate pass? wash 11.5 assigned anny when she isn't working and is in cal event
 
-    "prefer clerks, pic backup" option for duties
-
     use unique IDs for stations instead of names
     seperate desk schedule data from logic for save/load - oh boy, but manual edits are only color changes. instead of having a hidden JSON that describes timeline with station IDs, maybe I just need to rely on a timeline reader that matches color to station key? on archive, read to JSON, stash in A1 note, use for stats?
 

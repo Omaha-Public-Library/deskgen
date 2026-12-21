@@ -875,7 +875,7 @@ class DeskSchedule{
     picNamesArr.forEach((status, i)=>{
       let name = ''
       this.shifts.forEach(shift=>{
-        if (shift.picTimeline[i]===true) name=shift.name
+        if (shift.picTimeline[i]) name=shift.name
       })
       picNamesArr[i] = this.shortenFullName(name)
     })
@@ -989,7 +989,7 @@ class DeskSchedule{
       for(let time = new Date(this.dayStartTime); time<this.dayEndTime; time.addTime(0, 30)){
         shift.stationTimeline.push(this.defaultStations.undefined)
         shift.noteTimeline.push("")
-        shift.picTimeline.push(false)
+        shift.picTimeline.push(0)
       }
     })
     this.logDeskData("initialized empty")
@@ -2291,7 +2291,7 @@ class Shift{
     tags: string[] = [],
     stationTimeline: Station[] = [],
     noteTimeline:string[] = [],
-    picTimeline: boolean[] = [],
+    picTimeline: (1|0)[] = [],
   ){
     this.deskSchedule = deskSchedule
     this.user_id = user_id
@@ -2327,7 +2327,7 @@ class Shift{
   getPicStatusAtTime(time:Date):boolean{
     let halfHoursSinceDayStartTime = Math.round((time.getTime() - this.deskSchedule.dayStartTime.getTime())/1000/60/60*2)
     if (halfHoursSinceDayStartTime < 0  || halfHoursSinceDayStartTime >= this.stationTimeline.length) return false
-    return this.picTimeline[halfHoursSinceDayStartTime]
+    return this.picTimeline[halfHoursSinceDayStartTime] ? true : false
   }
   setStationAtTime(station:Station, time:Date){
     let halfHoursSinceDayStartTime = Math.round((time.getTime() - this.deskSchedule.dayStartTime.getTime())/1000/60/60*2)
@@ -2346,11 +2346,11 @@ class Shift{
       this.setStationAtTime(station, time)
     }
   }
-  setPicStatusAtTime(status:boolean, time:Date){
+  setPicStatusAtTime(status:boolean|1|0, time:Date){
     let halfHoursSinceDayStartTime = Math.round((time.getTime() - this.deskSchedule.dayStartTime.getTime())/1000/60/60*2)
     if (halfHoursSinceDayStartTime < 0  || halfHoursSinceDayStartTime >= this.stationTimeline.length)
       console.error("cannont setStationAtTime", time, "is before dayStartTime", this.deskSchedule.dayStartTime, "or after dayEndTime", this.deskSchedule.dayStartTime)
-    else this.picTimeline[halfHoursSinceDayStartTime] = status
+    else this.picTimeline[halfHoursSinceDayStartTime] = status ? 1 : 0
   }
   
   countHowLongAtStation(stationName: string, time:Date):number{
@@ -2410,7 +2410,7 @@ class Shift{
   }
 
   countTotalPicHours():number{
-    return this.picTimeline.reduce((acc,cur)=>acc+(cur?0.5:0),0)
+    return this.picTimeline.reduce((acc:number,cur)=>acc+(cur?0.5:0), 0)
   }
 
   countPicCurrentDuration(currentTime:Date):number{

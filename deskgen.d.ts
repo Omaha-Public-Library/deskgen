@@ -194,7 +194,7 @@ interface Shift{
   tags: string[]
   stationTimeline:Station[]
   noteTimeline:string[]
-  picTimeline:boolean[]
+  picTimeline:(1|0)[]
   floor: Floor
 }
 

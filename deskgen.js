@@ -768,7 +768,7 @@ class DeskSchedule {
         picNamesArr.forEach((status, i) => {
             let name = '';
             this.shifts.forEach(shift => {
-                if (shift.picTimeline[i] === true)
+                if (shift.picTimeline[i])
                     name = shift.name;
             });
             picNamesArr[i] = this.shortenFullName(name);
@@ -872,7 +872,7 @@ class DeskSchedule {
             for (let time = new Date(this.dayStartTime); time < this.dayEndTime; time.addTime(0, 30)) {
                 shift.stationTimeline.push(this.defaultStations.undefined);
                 shift.noteTimeline.push("");
-                shift.picTimeline.push(false);
+                shift.picTimeline.push(0);
             }
         });
         this.logDeskData("initialized empty");
@@ -2073,7 +2073,7 @@ class Shift {
         let halfHoursSinceDayStartTime = Math.round((time.getTime() - this.deskSchedule.dayStartTime.getTime()) / 1000 / 60 / 60 * 2);
         if (halfHoursSinceDayStartTime < 0 || halfHoursSinceDayStartTime >= this.stationTimeline.length)
             return false;
-        return this.picTimeline[halfHoursSinceDayStartTime];
+        return this.picTimeline[halfHoursSinceDayStartTime] ? true : false;
     }
     setStationAtTime(station, time) {
         let halfHoursSinceDayStartTime = Math.round((time.getTime() - this.deskSchedule.dayStartTime.getTime()) / 1000 / 60 / 60 * 2);
@@ -2099,7 +2099,7 @@ class Shift {
         if (halfHoursSinceDayStartTime < 0 || halfHoursSinceDayStartTime >= this.stationTimeline.length)
             console.error("cannont setStationAtTime", time, "is before dayStartTime", this.deskSchedule.dayStartTime, "or after dayEndTime", this.deskSchedule.dayStartTime);
         else
-            this.picTimeline[halfHoursSinceDayStartTime] = status;
+            this.picTimeline[halfHoursSinceDayStartTime] = status ? 1 : 0;
     }
     countHowLongAtStation(stationName, time) {
         let currentStation = this.getStationAtTime(time).name;
