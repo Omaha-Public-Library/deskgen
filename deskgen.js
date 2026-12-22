@@ -2,19 +2,89 @@
 //deployed 
 var verboseLog = false;
 function onOpen() {
-    SpreadsheetApp.getUi().createMenu('🌱 DeskGen') //🖋️✒️🪺🌱🦆🐣🌻⚡✨
+    const ui = SpreadsheetApp.getUi();
+    ui.createMenu('🌱 DeskGen') //🖋️✒️🪺🌱🦆🐣🌻⚡✨
         .addItem('↺ Redo schedule for current date', 'buildDeskScheduleRedo')
         .addItem('→ New schedule for following date', 'buildDeskScheduleTomorrow')
         .addItem('＋ New schedule for other date...', 'buildDeskScheduleInputDate')
         .addItem('⛭ Settings', 'openSettings')
         .addItem('⧖ Open archive', 'openArchive')
         .addToUi();
-    if (Session.getActiveUser().getEmail() === "candroski@omahalibrary.org")
-        SpreadsheetApp.getUi().createMenu('🪛 DeskGen Admin')
+    if (Session.getActiveUser().getEmail() === "candroski@omahalibrary.org") {
+        let menu = ui.createMenu('🪛 DeskGen Admin')
             .addItem('archive past schedules', 'archivePastSchedules')
             .addItem('Schedule info', 'scheduleInfoSidebar')
-            .addToUi();
+            .addSeparator();
+        let subMenu = ui.createMenu("Load branch settings + template...");
+        for (const [key, value] of Object.entries(LoadBranchFuncs)) {
+            subMenu.addItem(key.replace("Load", ""), "LoadBranchFuncs." + key);
+        }
+        menu.addSubMenu(subMenu).addToUi();
+    }
 }
+function LoadBranch(url) {
+    const ui = SpreadsheetApp.getUi();
+    const currentSpreadsheet = SpreadsheetApp.getActive();
+    if (!currentSpreadsheet.getName().includes("Universal Testing")) {
+        ui.alert(`the spreadsheet open doesn't have a name including "Universal Testing" -- cancel if you're copying settings to the wrong spreadsheet!`);
+    }
+    //get sheet, then settings, then template
+    const branchSpreadSheet = SpreadsheetApp.openByUrl(url);
+    if (!branchSpreadSheet) {
+        ui.alert(`branch sheet not found at ${url}`);
+        return;
+    }
+    const branchSettingsSheet = branchSpreadSheet.getSheetByName("SETTINGS");
+    const branchSettings = branchSettingsSheet?.getRange("A1").getValue();
+    const branchTemplateSheet = branchSpreadSheet.getSheetByName('TEMPLATE');
+    if (!branchTemplateSheet) {
+        ui.alert(`branch template not found ${branchSpreadSheet.getName()}`);
+        return;
+    }
+    if (!branchSettings) {
+        ui.alert(`branch settings not found in A1 cell of sheet ${branchSpreadSheet.getName()}, ${branchSettingsSheet?.getName()}`);
+        return;
+    }
+    //delete backup template
+    let templateSheet = currentSpreadsheet.getSheetByName("TEMPLATE");
+    let templateBackupSheet = currentSpreadsheet.getSheetByName("TEMPLATE BACKUP");
+    if (templateSheet && templateBackupSheet)
+        currentSpreadsheet.deleteSheet(templateBackupSheet);
+    //rename current template as backup template
+    templateSheet?.setName("TEMPLATE BACKUP");
+    //copy branch template to testing sheet
+    branchTemplateSheet.copyTo(currentSpreadsheet).setName("TEMPLATE");
+    //move current settings to backup A2 cell
+    const settingsSheet = currentSpreadsheet.getSheetByName("SETTINGS");
+    const settings = settingsSheet?.getRange("A1").getValue();
+    if (!settingsSheet || !settings) {
+        ui.alert(`settings not found in A1 cell of sheet "SETTINGS"`);
+        return;
+    }
+    settingsSheet.getRange("A2").setValue(settings); //backup current settings in A2
+    //load settings into A1 cell
+    settingsSheet.getRange("A1").setValue(branchSettings);
+    currentSpreadsheet.getSheetByName("SETTINGS")?.activate();
+    currentSpreadsheet.moveActiveSheet(currentSpreadsheet.getNumSheets());
+    currentSpreadsheet.getSheetByName("TEMPLATE BACKUP")?.activate();
+    currentSpreadsheet.moveActiveSheet(currentSpreadsheet.getNumSheets());
+    currentSpreadsheet.getSheetByName("TEMPLATE")?.activate();
+    currentSpreadsheet.moveActiveSheet(currentSpreadsheet.getNumSheets() - 1);
+}
+const LoadBranchFuncs = {
+    LoadAbrahams() { LoadBranch("https://docs.google.com/spreadsheets/d/1iNFRjgRzrtqvVgO5TTzg3BTnxdGWvwTgy2-t-r4uSbI/edit"); },
+    LoadAVS() { LoadBranch("https://docs.google.com/spreadsheets/d/1ePFVCSPyz8Dx4LdeGebZvaJNcKYE7IksxFnpsJI-Yvk/edit"); },
+    LoadBenson() { LoadBranch("https://docs.google.com/spreadsheets/d/1WuowjKo7LryEtgUnn9LY7j0wJqWFG38m0KPAwwoGUAA/edit"); },
+    LoadCentral() { LoadBranch("https://docs.google.com/spreadsheets/d/1ezUHTMq_x5CtEpwZfRZlfjgofgAKAgiVIHyvucRvj5c/edit"); },
+    LoadDowntown() { LoadBranch("https://docs.google.com/spreadsheets/d/1sjLNWBemeO5VFSiQWZ1iguqHQdmPFVyfKR7xOti2X7A/edit"); },
+    LoadElkhorn() { LoadBranch("https://docs.google.com/spreadsheets/d/1NmB1WY2pBlzwJFAIbv8gAPapSZyYJm235qgkZbygJ7Q/edit"); },
+    LoadFlorence() { LoadBranch("https://docs.google.com/spreadsheets/d/1wvgUnQsFajm5WvX-2ueueBJcKg-1fd87LNmaBYdw1-c/edit"); },
+    LoadMillard() { LoadBranch("https://docs.google.com/spreadsheets/d/184g1gC9YW3pUFjQ8w59FBXTS7xK9eyrKvKMl8hlyqoE/edit"); },
+    LoadSaddlebrook() { LoadBranch("https://docs.google.com/spreadsheets/d/1HdAbWWYf1u-VvSe2ZekY9XAEu_h_H6Dr2zDfGj-GYeg/edit"); },
+    LoadSouth() { LoadBranch("https://docs.google.com/spreadsheets/d/1J3T-7LlPUinJFZRdibiT8rz_qmSYMHGtI3AK3GoVqE4/edit"); },
+    LoadSwanson() { LoadBranch("https://docs.google.com/spreadsheets/d/1vwEBeYOa_HLm_m4zNnRP1dpP8iNEyfPRUgi6HriAG70/edit"); },
+    LoadWashington() { LoadBranch("https://docs.google.com/spreadsheets/d/1vYAU79fMrplX9Ot-xg9TJB7VAzI9q36SZvsuSlkhZzc/edit"); },
+};
 // function scheduleInfoSidebar(){
 //   let displayCells: DisplayCells = new DisplayCells(SpreadsheetApp.getActiveSpreadsheet().getActiveSheet())
 //   // displayCells.getByName('scheduleInfo').getValue()
@@ -328,9 +398,6 @@ class DeskSchedule {
         this.shifts = [];
         this.eventsErrorLog = [];
         this.logDeskDataRecord = [];
-        this.stations = settings.stations.map(station => {
-            return new Station(station.id, station.color, station.name, station.numOfStaff, station.floor, station.positionPriority, station.duration, station.hourLimit, station.hourLimitType, station.assignDuring, station.limitXHours, station.limitYHours, station.limitToStartTime ? station.limitToStartTime.HHMM24toDate(this.date) : null, station.limitToEndTime ? station.limitToEndTime.HHMM24toDate(this.date) : null, station.days, station.requiredTags ? station.requiredTags.split(',').map(e => e.trim()) : [], station.preferredTags ? station.preferredTags.split(',').map(e => e.trim()) : []);
-        });
         if (this.settings.locationID == 5786790) {
             this.floors = [
                 {
@@ -403,23 +470,30 @@ class DeskSchedule {
             s.duration = !s.duration || Number.isNaN(s.duration) ? 2 : s.duration;
         });
         this.defaultStations = {
-            undefined: new Station(NewUID(this.stations), "#cccccc", "undefined"),
-            // undefined: new Station("#222222", "undefined"),
-            // undefined: new Station("#ffffff", "undefined"),
-            programMeeting: new Station(NewUID(this.stations), "#ffd966", "Program/Meeting"),
-            available: new Station(NewUID(this.stations), "#ffffff", "Available", 99),
-            training: new Station(NewUID(this.stations), "#d7bda8", "In Training", 99),
-            off: new Station(NewUID(this.stations), "#666666", "Off"),
-            mealBreak: new Station(NewUID(this.stations), "#e69138", "Meal/Break"),
-            offFloorStation: new Station(NewUID(this.stations), "#403d6b", "Covering Other Floor")
+            undefined: new Station(0, "#cccccc", "undefined"),
+            // undefined: new Station(0, "#222222", "undefined"),
+            // undefined: new Station(0, "#ffffff", "undefined"),
+            programMeeting: new Station(4, "#ffd966", "Program/Meeting"),
+            available: new Station(2, "#ffffff", "Available", 99),
+            training: new Station(5, "#d7bda8", "In Training", 99),
+            off: new Station(1, "#666666", "Off"),
+            mealBreak: new Station(3, "#e69138", "Meal/Break"),
+            offFloorStation: new Station(6, "#403d6b", "Covering Other Floor")
         };
+        this.stations = [];
+        settings.stations.forEach(station => {
+            this.stations.push(new Station(-1, station.color, station.name, station.numOfStaff, station.floor, station.positionPriority, station.duration, station.hourLimit, station.hourLimitType, station.assignDuring, station.limitXHours, station.limitYHours, station.limitToStartTime ? station.limitToStartTime.HHMM24toDate(this.date) : null, station.limitToEndTime ? station.limitToEndTime.HHMM24toDate(this.date) : null, station.days, station.requiredTags ? station.requiredTags.split(',').map(e => e.trim()) : [], station.preferredTags ? station.preferredTags.split(',').map(e => e.trim()) : []));
+        });
         //add required stations if they don't already exist
         for (const property in this.defaultStations) {
             let requiredStation = this.defaultStations[property];
             let existingStation = this.stations.find(station => station.name == requiredStation.name);
             if (!existingStation)
                 this.stations.push(requiredStation);
+            else
+                existingStation.id = requiredStation.id; //give the first occurance of a station loaded from settings which matches a required station that required station's id - so ids of required stations will always be the present and consistent
         }
+        this.stations.forEach(station => station.id === -1 ? station.id = NewUID(this.stations) : station.id);
         //save WIW announcements/closures for display in Happening Today. does not include events with times, those should be gcal events.
         this.annotationsString = wiwData.annotations
             .filter(a => {
@@ -511,7 +585,7 @@ class DeskSchedule {
                 }
                 else
                     positionGroup = this.positionHierarchy.filter(obj => obj.id == wiwUserObj.positions[0])[0].group || 'unknown position group';
-                this.shifts.push(new Shift(this, s.user_id, wiwUserObj.first_name + ' ' + wiwUserObj.last_name, wiwUserObj.email, startTime, endTime, eventsFormatted, idealMealTime, false, this.getHighestPosition(wiwUserObj.positions)?.id || 0, positionGroup, tags));
+                this.shifts.push(new Shift(this, s.user_id, wiwUserObj.first_name + ' ' + wiwUserObj.last_name, wiwUserObj.email, startTime, endTime, eventsFormatted, idealMealTime, this.getHighestPosition(wiwUserObj.positions)?.id || 0, positionGroup, tags));
             }
         });
         // this.ui.alert(wiwData.users.map(user=>`${user.first_name} ${user.last_name} - ${typeof settings.locationID}, ${user.locations.includes(settings.locationID)}, ${user.locations.map(l=>typeof l).join(',')}, ${typeof user.id}, ${typeof user.role}`).join('\n'))
@@ -519,7 +593,7 @@ class DeskSchedule {
             if (settings.alwaysShowAllStaff || (settings.alwaysShowBranchManager && u.role == 1) || (settings.alwaysShowAssistantBranchManager && u.role == 2)) {
                 if (u.locations.includes(Number(settings.locationID))) { //if user is assigned to this location...
                     if (wiwData.shifts /*.concat(annotationShifts)*/.filter(shift => { return shift.user_id == u.id; }).length == 0) { //and doesn't appear in todays shifts...
-                        this.shifts.push(new Shift(this, u.id, u.first_name + ' ' + u.last_name, u.email, this.dayStartTime, this.dayStartTime, [], this.dayStartTime, false, this.getHighestPosition(u.positions)?.id || 0, this.positionHierarchy.filter(obj => obj.id == u.positions[0])[0].group || 'unknown position group'));
+                        this.shifts.push(new Shift(this, u.id, u.first_name + ' ' + u.last_name, u.email, this.dayStartTime, this.dayStartTime, [], this.dayStartTime, this.getHighestPosition(u.positions)?.id || 0, this.positionHierarchy.filter(obj => obj.id == u.positions[0])[0].group || 'unknown position group'));
                     }
                 }
             }
@@ -2039,7 +2113,7 @@ class ShiftEvent {
     }
 }
 class Shift {
-    constructor(deskSchedule, user_id, name, email = "dev@omahalibrary.org", startTime, endTime, events = [], idealMealTime = null, assignedPic = false, position = 0, positionGroup = "", tags = [], stationTimeline = [], noteTimeline = [], picTimeline = []) {
+    constructor(deskSchedule, user_id, name, email = "dev@omahalibrary.org", startTime, endTime, events = [], idealMealTime = null, position = 0, positionGroup = "", tags = [], stationTimeline = [], noteTimeline = [], picTimeline = []) {
         this.deskSchedule = deskSchedule;
         this.user_id = user_id;
         this.name = name;
@@ -2048,7 +2122,6 @@ class Shift {
         this.endTime = endTime;
         this.events = events;
         this.idealMealTime = idealMealTime;
-        this.assignedPic = assignedPic;
         this.position = position;
         this.positionGroup = positionGroup;
         this.tags = tags;
@@ -2193,7 +2266,7 @@ class Shift {
         }
         else {
             //create new shift from givingshift
-            let newShift = new Shift(this.deskSchedule, this.user_id, this.name, this.email, this.startTime, this.endTime, [...this.events], this.idealMealTime, this.assignedPic, this.position, this.positionGroup, [...this.tags], [...this.stationTimeline], [...this.noteTimeline], [...this.picTimeline]);
+            let newShift = new Shift(this.deskSchedule, this.user_id, this.name, this.email, this.startTime, this.endTime, [...this.events], this.idealMealTime, this.position, this.positionGroup, [...this.tags], [...this.stationTimeline], [...this.noteTimeline], [...this.picTimeline]);
             //new shift - set floor to taking floor, set all prior station timeline to covering
             newShift.floor = floor;
             newShift.setStationDuringTimeRange(this.deskSchedule.defaultStations.offFloorStation, newShift.startTime, time);

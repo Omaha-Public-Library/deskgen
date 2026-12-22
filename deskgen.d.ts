@@ -188,9 +188,8 @@ interface Shift{
   endTime: Date
   events: ShiftEvent[]
   idealMealTime: Date|null
-  assignedPic: Boolean
   position: number //WIW position ID
-  positionGroup: string
+  positionGroup: string //replace with getter?
   tags: string[]
   stationTimeline:Station[]
   noteTimeline:string[]
